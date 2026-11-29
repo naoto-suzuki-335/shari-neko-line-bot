@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="今の気分から、しゃりねことApple Musicで聴く一曲を相談するページです。">
+  <title>しゃりねこ選曲会議</title>
+  <style>
+    :root { color-scheme: light; --background:#fff8ef; --surface:#fffdf9; --text:#382b24; --muted:#705f55; --accent:#9b432d; --accent-dark:#76301f; --border:#ead5c1; --soft:#f8e8dc; }
+    * { box-sizing: border-box; }
+    html { overflow-wrap: anywhere; }
+    body { margin:0; background:var(--background); color:var(--text); font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; line-height:1.7; }
+    main { width:min(760px,100%); margin:0 auto; padding:max(28px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(52px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left)); }
+    header { margin:18px 0 26px; text-align:center; }
+    h1 { margin:0; color:var(--accent); font-size:clamp(1.8rem,7vw,2.7rem); line-height:1.35; }
+    .intro { margin:10px 0 0; color:var(--muted); }
+    .panel { padding:clamp(18px,5vw,28px); border:1px solid var(--border); border-radius:18px; background:var(--surface); box-shadow:0 12px 30px rgba(77,46,29,.11); }
+    fieldset { margin:0; padding:0; border:0; }
+    legend { margin-bottom:12px; font-weight:700; }
+    .moods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+    .mood { position:relative; }
+    .mood input { position:absolute; width:1px; height:1px; opacity:0; }
+    .mood label { display:flex; min-height:48px; align-items:center; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; cursor:pointer; }
+    .mood input:checked + label { border-color:var(--accent); background:var(--soft); font-weight:700; }
+    .mood input:focus-visible + label, button:focus-visible, a:focus-visible, audio:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+    button { min-height:48px; padding:10px 18px; border:1px solid var(--accent); border-radius:10px; background:var(--accent); color:#fff; -webkit-text-fill-color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+    button.secondary { background:#fff; color:var(--accent-dark); -webkit-text-fill-color:var(--accent-dark); }
+    button:disabled, button[aria-disabled="true"], button.is-busy { cursor:wait; opacity:.55; }
+    .start { width:100%; margin-top:24px; }
+    .status { min-height:1.7em; margin:18px 0 0; color:var(--muted); text-align:center; }
+    [hidden] { display:none !important; }
+    .retry { display:block; margin:12px auto 0; }
+    .result { margin-top:24px; padding-top:22px; border-top:1px solid var(--border); }
+    .artwork { display:block; width:100px; max-width:100%; aspect-ratio:1; margin:0 auto 20px; border-radius:14px; object-fit:cover; background:#f4eadf; }
+    .track { margin:0; color:var(--accent); font-size:clamp(1.4rem,5vw,1.9rem); line-height:1.4; }
+    .selection { margin:6px 0 0; }
+    .selection, .preview-note, .attribution, .single-note { color:var(--muted); }
+    .metadata { margin:14px 0 0; }
+    .metadata-row { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:6px 12px; margin-top:5px; }
+    .metadata dt { color:var(--muted); font-weight:700; }
+    .metadata dd { min-width:0; margin:0; }
+    audio { display:block; width:100%; margin-top:18px; }
+    .preview-note, .attribution, .single-note { margin:8px 0 0; font-size:.9rem; }
+    .apple-link { display:inline-block; margin-top:18px; line-height:0; }
+    .apple-link img { display:block; width:auto; height:40px; max-width:100%; }
+    .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:22px; }
+    .noscript { color:var(--muted); text-align:center; }
+    @media (max-width:560px) { .moods,.actions { grid-template-columns:1fr; } .panel { border-radius:14px; } }
+    @media (hover:hover) and (pointer:fine) { button:hover:not(:disabled):not([aria-disabled="true"]) { background:var(--accent-dark); color:#fff; -webkit-text-fill-color:#fff; } button.secondary:hover:not(:disabled):not([aria-disabled="true"]) { color:#fff; -webkit-text-fill-color:#fff; } }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; transition:none !important; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>しゃりねこ選曲会議</h1>
+      <p class="intro">今の気分から、今日の一曲を相談します。</p>
+    </header>
+    <section class="panel" aria-label="選曲会議">
+      <form id="music-form">
+        <fieldset>
+          <legend>今の気分を選ぶ</legend>
+          <div class="moods">
+            <div class="mood"><input id="mood-break" name="mood" type="radio" value="break" required><label for="mood-break">ひと息つきたい</label></div>
+            <div class="mood"><input id="mood-focus" name="mood" type="radio" value="focus"><label for="mood-focus">静かに集中したい</label></div>
+            <div class="mood"><input id="mood-energy" name="mood" type="radio" value="energy"><label for="mood-energy">少し元気がほしい</label></div>
+            <div class="mood"><input id="mood-night" name="mood" type="radio" value="night"><label for="mood-night">夜にゆっくり聴きたい</label></div>
+            <div class="mood"><input id="mood-immerse" name="mood" type="radio" value="immerse"><label for="mood-immerse">音楽に浸りたい</label></div>
+            <div class="mood"><input id="mood-omakase" name="mood" type="radio" value="omakase"><label for="mood-omakase">しゃりねこにおまかせ</label></div>
+          </div>
+        </fieldset>
+        <button class="start" id="music-start" type="submit">一曲選んでもらう</button>
+      </form>
+      <p class="status" id="music-status" role="status" aria-live="polite"></p>
+      <button class="retry secondary" id="music-retry" type="button" hidden>もう一度試す</button>
+      <article class="result" id="music-result" hidden aria-labelledby="music-track">
+        <img class="artwork" id="music-artwork" alt="">
+        <p class="selection" id="music-selection"></p>
+        <h2 class="track" id="music-track"></h2>
+        <dl class="metadata">
+          <div class="metadata-row"><dt>アーティスト</dt><dd id="music-artist"></dd></div>
+          <div class="metadata-row"><dt>アルバム</dt><dd id="music-album"></dd></div>
+          <div class="metadata-row" id="music-genre-row" hidden><dt>ジャンル</dt><dd id="music-genre"></dd></div>
+        </dl>
+        <audio id="music-preview" controls preload="none"></audio>
+        <p class="preview-note">試聴は、紹介した曲を確認するための補助的なプレビューです。</p>
+        <a class="apple-link" id="music-apple-link" target="_blank" rel="noopener noreferrer"><img src="./assets/listen-on-apple-music-ja-jp.svg" alt="Apple Musicで聴く"></a>
+        <p class="attribution">Preview provided courtesy of iTunes.</p>
+        <p class="single-note" id="music-single-note" hidden>取得できた候補は1曲です。同じ曲をもう一度選ぶことがあります。</p>
+        <div class="actions">
+          <button id="music-reroll" type="button">もう一度選ぶ</button>
+          <button class="secondary" id="music-reset" type="button">気分を選び直す</button>
+        </div>
+      </article>
+      <noscript><p class="noscript">選曲会議の利用にはJavaScriptが必要です。</p></noscript>
+    </section>
+  </main>
+  <script src="./music-meeting.js?v=1" defer></script>
+</body>
+</html>

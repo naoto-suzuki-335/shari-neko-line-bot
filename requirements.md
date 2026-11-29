@@ -5377,3 +5377,227 @@ CATAASはAPIキーなしで利用し、GIF、文字入れ、アップロード�
 - 完成時に、結果が画面外の場合の必要最小限スクロールと、盤面下の操作ボタン表示を確認した。
 - iPhone SafariおよびLINE内ブラウザーで8×8を最後まで解く完全攻略は実施しておらず、モバイル環境での8×8完成確認は未実施である。
 - VoiceOver等による実際の読み上げ、端末回転および`prefers-reduced-motion`を有効にした実機確認は未実施であり、完了扱いとしない。
+
+## 65. しゃりねこ選曲会議（第1スプリント）
+
+### 65.1 背景と目的
+
+利用者が今の気分を選ぶと、しゃりねこがApple Musicで聴く一曲を紹介する独立ページ「しゃりねこ選曲会議」を新設する。iTunes Search APIの試聴音源は曲を確認する補助的なプレビューだけに使用し、連続試聴、プレイリスト、独立した試聴・配信サービスにしない。
+
+第1スプリントは`docs/music-meeting/`の独立ページを直接URLでローカル内覧するまでとし、`docs/home/`、Bot、LIFF、LINEおよび既存ページへ導線を追加しない。第2スプリントで、第1スプリントの確認と承認後にホーム導線を別途追加する。第1スプリントの実装とPCローカル確認は2026-11-29に実施済みであり、公開およびiPhone Safari・LINE内ブラウザー等の実機確認は未完了である。
+
+### 65.2 公開構成と正式名称
+
+- 正式名称、`title`、`h1`：`しゃりねこ選曲会議`
+- HTML：`docs/music-meeting/index.html`
+- JavaScript：`docs/music-meeting/music-meeting.js`
+- バッジ：`docs/music-meeting/assets/listen-on-apple-music-ja-jp.svg`
+- 公開予定パス：`/music-meeting/`
+- 案内文：`今の気分から、今日の一曲を相談します。`
+- 初期表示では検索せず、利用者が気分を選んで開始した場合だけ検索する。
+- JavaScript無効時は機能にJavaScriptが必要であることを表示する。
+
+Apple Music Marketing Toolsから手動取得した日本語の公式SVGバッジを未改変で1個だけ使用し、文字、色、形、余白、縦横比を変更しない。Appleロゴ、Apple Musicロゴまたはバッジを独自作成しない。公式SVGの取得、ハッシュ照合、未改変配置およびPCローカル実画面でのリンク確認は2026-11-29に実施済みであり、公開画面と実機での最終確認は未完了である。
+
+### 65.3 気分と種アーティスト
+
+初版は次の固定5棚と「しゃりねこにおまかせ」で構成する。Earth, Wind & Fireは初版に含めず、The Brand New Heaviesを採用する。
+
+| 棚key | 表示名 | 固定種アーティスト |
+|---|---|---|
+| `break` | ひと息つきたい | Carpenters、Burt Bacharach、Bill Evans |
+| `focus` | 静かに集中したい | Pat Metheny、Jim Hall、Keith Jarrett |
+| `energy` | 少し元気がほしい | Stevie Wonder、Jamiroquai、The Brand New Heavies |
+| `night` | 夜にゆっくり聴きたい | Steely Dan、Donny Hathaway、Joni Mitchell |
+| `immerse` | 音楽に浸りたい | Chick Corea、John Coltrane、Jeff Beck |
+
+棚とアーティスト本体を分離し、棚は内部ID配列、アーティスト本体は内部ID、表示名、固定検索語、主要artistId、許可artistId配列を持つ。同じ内部IDを複数棚へ置ける構造とし、移動、重複配置、追加、削除をデータ変更だけで行えるようにする。自由入力、気分名、ジャンル語、URL・Storage・API由来文字列を検索語にせず、固定アーティスト名だけを種にする。
+
+通常棚では棚内の種アーティストを均等抽選する。「しゃりねこにおまかせ」は最初に5棚を各20％で均等抽選し、その棚内から均等抽選する。全15組を直接まとめて抽選しない。
+
+### 65.4 artistIdによる本人確認
+
+本人確認は`artistName`完全一致だけに依存せず、Apple Music公式ページと実APIで確認した主要artistIdを主識別子とする。初版の固定対応は次のとおりとし、各許可artistId配列は主要artistIdだけを含める。
+
+| 固定検索語 | 主要artistId |
+|---|---:|
+| Carpenters | `117982008` |
+| Burt Bacharach | `39042` |
+| Bill Evans | `117975` |
+| Pat Metheny | `113526` |
+| Jim Hall | `125367` |
+| Keith Jarrett | `72348` |
+| Stevie Wonder | `46726` |
+| Jamiroquai | `475902` |
+| The Brand New Heavies | `4392985` |
+| Steely Dan | `59606` |
+| Donny Hathaway | `259459` |
+| Joni Mitchell | `203373` |
+| Chick Corea | `117338` |
+| John Coltrane | `120199` |
+| Jeff Beck | `476310` |
+
+APIの`artistId`が検索対象の許可artistId配列に含まれる候補だけを採用する。同じ主要artistIdに属する共同名義曲は許可し、`artistName`は必須文字列・表示・監査補助として扱う。名称が似ていても別artistIdの共同名義、グループ名義、別アーティストは除外する。Pat Metheny Groupの`115059`は別artistIdのため初版では除外する。別名義を将来許可する場合は、公式ページと実APIを人が確認し、artistId単位で明示追加する。部分一致や検索順位で自動許可しない。設定不正時は通信前に安全停止する。
+
+### 65.5 iTunes Search APIへの要求
+
+APIキー不要のiTunes Search APIをブラウザーから直接HTTPS fetchし、GAS、proxy、APIキー、認証、MusicKit、Developer Tokenを使わない。固定endpointと`URL`、`URLSearchParams`から次を構築する。
+
+- `term`：抽選済み固定検索語
+- `country=jp`
+- `media=music`
+- `entity=song`
+- `attribute=artistTerm`
+- `explicit=No`
+- `limit=25`
+
+選曲開始1回につきAPI要求は1回だけとし、「もう一度選ぶ」は取得済み候補だけを使って再通信しない。気分変更後の開始は新しい1回とし、以前の候補と履歴を破棄する。15秒timeout、`AbortController`、generation番号、通信中フラグで二重実行と古い応答を防ぐ。自動再試行・無限再試行を行わない。
+
+### 65.6 API応答と候補の検証
+
+HTTP、JSONトップレベル、`resultCount`、`results`を検証し、次をすべて満たす結果だけを採用する。
+
+- `wrapperType=track`、`kind=song`
+- `trackExplicitness`が`notExplicit`完全一致
+- 安全な整数の`trackId`、`artistId`
+- `artistId`が許可artistId配列に一致
+- 空でない`trackName`、`artistName`、`collectionName`
+- 検証済みHTTPSの`previewUrl`、`artworkUrl100`、`trackViewUrl`
+
+`trackId`で重複排除し、必須値を推測・補完しない。候補0件では別アーティストを自動検索せず、再試行または気分の選び直しを案内する。
+
+### 65.7 URLの用途別完全一致host allowlist
+
+全URLは`URL`で解析し、`https:`、空のusername・password、明示portなしを確認する。`javascript:`、`data:`、`blob:`、プロトコル相対URLを拒否する。実API監査で確認した完全一致hostは次のとおりとし、用途間で流用しない。
+
+| 用途 | 完全一致host |
+|---|---|
+| Search API | `itunes.apple.com` |
+| preview | `audio-ssl.itunes.apple.com` |
+| artwork | `is1-ssl.mzstatic.com` |
+| track link | `music.apple.com` |
+
+`trackViewUrl`は検証成功後だけリンクへ設定する。`artworkUrl100`はそのまま使用し、サイズ文字列の置換、高解像度URLの推測・生成を行わない。host変更時は自動許可せず再監査する。
+
+### 65.8 抽選と再抽選
+
+候補と既出trackIdはページ内メモリだけに保持する。最初の曲と再抽選は均等抽選とし、一巡まで同じtrackIdを重複表示しない。一巡後も現在の曲を直後に再表示せず、現在曲を除いた新しい巡回を開始する。候補が1曲だけなら同じ曲を許可し、候補が1曲だけである旨を表示する。気分変更時は候補、既出集合、現在曲をリセットする。履歴を再読込み後に維持しない。
+
+### 65.9 楽曲表示と試聴
+
+結果カードに気分、選ばれた固定アーティスト、曲名、API上のアーティスト名、アルバム名、任意のジャンル名、`artworkUrl100`、補助試聴、Apple Music導線、帰属表示、「もう一度選ぶ」「気分を選び直す」を表示する。アーティスト、アルバムおよびジャンルにはラベルを付け、`primaryGenreName`が安全な非空文字列でない場合はジャンル行だけを表示しない。`artworkUrl100`は100px原寸で表示する。API由来文字列は`textContent`等のテキストノードだけで表示し、`innerHTML`やHTML文字列へ入れない。
+
+audioは現在の1曲だけを扱い、`controls`、`preload="none"`、autoplayなし、loopなしとする。自動`play()`、連続・バックグラウンド再生を行わない。曲変更前に旧audioをpauseし、sourceを除去する。音源をfetch、Blob化、保存、ダウンロード、Cache API・Storageへ保存、加工、動画同期しない。試聴が曲確認用の補助プレビューであることを表示する。
+
+### 65.10 結果表示後のスクロール
+
+初回結果と再抽選結果は、`docs/detour-meeting/`方式を参考に、DOM更新後、結果が実表示範囲外の場合だけ不足分を必要最小限スクロールする。`visualViewport.height`と`innerHeight`の利用可能な小さい方を使用する。全体が収まれば動かず、収まらなければ結果先頭を優先する。フォーカスを移さず、generation等で古い予約を失効させる。気分選択、検索中、失敗時は実行しない。`prefers-reduced-motion: reduce`ではsmoothを使わず、API失敗時も結果を維持する。
+
+### 65.11 Apple提供元表示とApple Music導線
+
+結果カード内にApple公式の日本語「Apple Musicで聴く」SVGバッジを未改変で1個だけ表示し、検証済み当該曲`trackViewUrl`へリンクする。別タブで開き、`rel="noopener noreferrer"`を付ける。バッジを主表示より小さくし、公式の余白・最小サイズ・背景条件を守る。独自ロゴ、加工、回転、アニメーション、影、発光を行わない。
+
+プレビューと導線の近くに`provided courtesy of iTunes`を含む帰属表示を常時置く。Apple由来素材を紹介曲のApple Music案内以外の商品・サービス宣伝や独立娯楽に使わない。バッジ取得・配置のPCローカル確認は2026-11-29に実施済みであり、公開画面と実機での最終確認は未完了である。
+
+### 65.12 状態、障害処理およびアクセシビリティ
+
+気分選択、検索中、候補表示、候補0件、通信失敗、初期化失敗を区別する。失敗時は技術情報を表示せず「選曲はただいま毛づくろい中です。」と手動再試行導線を表示する。必須DOM・設定不正時は通信前に安全停止する。
+
+ネイティブradio・button、44px以上の操作領域、可視フォーカス、`role="status"`、`aria-live="polite"`を用いる。再抽選は専用busyフラグ、`aria-disabled`、CSSクラスで二重実行を防ぎ、ネイティブdisabled表示とスティッキーホバーによるiOS LINE WebViewの文字消失を避ける。hover指定は`(hover: hover) and (pointer: fine)`内だけに置く。フォーカスを強制移動しない。クリーム系の既存デザインと調和させ、PCと390px幅で横スクロールや破綻を起こさない。
+
+### 65.13 プライバシーと保存禁止事項
+
+ログイン、Apple ID・LINEプロフィール・個人情報取得、LIFF SDK、Cookie、`localStorage`、`sessionStorage`、IndexedDB、Cache API、Service Worker、履歴・音源・API応答の永続保存、解析、広告、外部ログ、自由検索パラメーターを使用しない。外部フレームワーク、外部フォント、新規画像を追加せず、CSSは`index.html`内に置く。
+
+### 65.14 非変更対象とスプリント境界
+
+第1スプリントでは`docs/home/`、`docs/detour-meeting/`、`docs/food-meeting/`、その他既存ページ、`docs/index.html`、`src/`、GAS、`.clasp.json`、既存LIFF、LINE、Webhook、Properties、トリガー、配信、GitHub Pages設定、既存素材を変更しない。ホーム入口は作らない。第2スプリントは第1スプリントの実装・ローカル確認と利用者承認後に、`docs/home/`へ導線を追加する別工程とする。
+
+### 65.15 第1スプリントの確認手順
+
+1. 固定15組の検索語、主要artistId、許可artistId配列を照合する。
+2. 公式SVGバッジを手動取得し、未改変・1個・Identity Guidelines適合を確認する。
+3. HTML、JavaScript、設定、用途別hostを静的確認する。
+4. 構文、固定モック、重複排除、0件・1件、一巡、再抽選、別ID除外を確認する。
+5. HTTP、不正JSON、欠落、不正URL、timeout、abort、古い応答、連打を確認する。
+6. スクロール、低い画面、reduced-motion、例外保護を確認する。
+7. ローカルHTTPサーバーの直接URLで実API、CORS、画像、試聴、リンクを確認する。
+8. PCと390px幅を確認し、第1スプリントでは公開・外部設定操作を行わない。
+
+`file://`はCORS等が本番と異なるため、ローカルHTTPの`/music-meeting/`で確認する。実装、ローカルHTTP表示、実API・CORS、PC通常幅およびPC狭幅の確認は2026-11-29に実施済みである。公開、iPhone Safari、LINE内ブラウザーおよび読み上げ等の実機確認は未完了である。
+
+### 65.16 第1スプリント受け入れ条件
+
+- [x] 指定HTML、JavaScript、公式SVGが存在する
+- [x] 6気分、固定5棚、固定15アーティストと上記主要artistIdが一致する
+- [x] Earth, Wind & Fireを含まず、The Brand New Heaviesを含む
+- [x] 検索語・主要artistId・許可artistId配列が分離される
+- [x] おまかせが棚、棚内の順で均等抽選する
+- [x] ジャンル語・自由入力を検索語に使わない
+- [x] 固定APIパラメーター、1開始1要求、再抽選通信なしを満たす
+- [x] song、notExplicit、artistId、必須項目、URL、trackId重複を検証する
+- [x] 同じ主要artistIdの共同名義を許可し、別artistIdとPat Metheny Groupを除外する
+- [x] 一巡まで重複せず、一巡後も現在曲を直後に出さない
+- [x] 1候補時の同曲許可と案内、気分変更時リセットが機能する
+- [x] API文字列を`textContent`で表示し、高解像度化しない
+- [x] audio、保存禁止、同時1音源の条件を満たす
+- [x] 完全一致host allowlistを用途別に使う
+- [x] 公式SVGを未改変で1個表示し、当該曲へ安全にリンクする
+- [x] `provided courtesy of iTunes`を表示する
+- [ ] 15秒timeout、abort、generation、busy、手動再試行が機能する
+- [x] 正式エラー文、ARIA、フォーカス非移動、必要最小限スクロールを満たす
+- [ ] iOS LINE WebView、reduced-motion、hover、390px表示に配慮する
+- [x] Storage、Cookie、ログイン、個人情報取得、外部フレームワーク等を使わない
+- [x] `docs/home/`、`src/`、既存ページ・外部設定を変更しない
+- [ ] ローカル確認、公開、PC・iPhone Safari・LINE内ブラウザー実機確認を完了する
+
+チェック済み項目は2026-11-29の実装、静的監査、モックおよびPCローカル確認で完了した。未チェック項目を推測で完了扱いにせず、公開と実機確認を含む第1スプリント全体は未完了のままとする。
+
+### 65.17 第1スプリント実装・ローカル確認記録（2026-11-29）
+
+#### 実装範囲
+
+- `docs/music-meeting/index.html`
+- `docs/music-meeting/music-meeting.js`
+- `docs/music-meeting/assets/listen-on-apple-music-ja-jp.svg`
+- `docs/home/`への導線は未追加であり、第2スプリントへ維持する。
+- 既存ページ、`src/`、GAS、既存LIFFおよびLINE設定は変更していない。
+
+#### 確認済み
+
+- iTunes Search APIをブラウザーから直接呼び出し、APIキー、GASおよびproxyを使用しないこと。
+- 固定5棚と「しゃりねこにおまかせ」、固定15アーティストと確認済みartistIdが一致すること。
+- ローカルHTTPサーバー上で実API・CORS通信が成功し、候補検証後の曲を表示すること。
+- 「もう一度選ぶ」では再通信せず、候補を一巡するまで重複せず、一巡後も現在曲を直後に表示しないこと。
+- 気分変更時に候補と既出履歴をリセットすること。
+- 「しゃりねこにおまかせ」が固定5棚から棚を選び、その棚の固定アーティストから選ぶこと。
+- preview音源を読み込み、30秒再生できること。autoplayせず、再生中の曲変更では前曲を停止し、新曲を停止状態で設定すること。
+- Apple公式SVGバッジから、選曲した正しい曲・アルバムのApple Musicページを別タブで開くこと。
+- `provided courtesy of iTunes`を表示すること。
+- `artworkUrl100`を高解像度化せず、100px原寸で表示すること。
+- アーティスト、アルバムおよび任意のジャンルをラベル付きで表示すること。
+- PC通常幅とPC狭幅のスマートフォン相当表示、自動スクロールおよびボタンのレスポンシブ配置。
+- モックによる候補0件、候補1件、一巡、HTTPエラー、不正JSON、不正host、`resultCount`不正等の安全な処理。
+- JavaScript構文検査と`git diff --check`。
+
+#### 実画面で確認した選曲例
+
+- John Coltrane / Giant Steps (Mono)
+- John Coltrane / A Love Supreme, Pt. 1: Acknowledgement
+- Burt Bacharach / Walk On By
+- Bill Evans / My Funny Valentine
+- Pat Metheny / The Moon Is a Harsh Mistress
+- Carpenters / I Need to Be in Love
+
+#### 未確認・未完了
+
+- 公開URLでの確認。
+- iPhone Safari。
+- LINE内ブラウザー。
+- VoiceOver等の読み上げ実機。
+- 実機設定での`prefers-reduced-motion`。
+- 実時間15秒timeout。
+- 実ネットワーク障害。
+- 第2スプリントの`docs/home/`導線。
+- 公開、commitおよびpush。
+- 季節特集、アーティスト追加、LIFF化、Bot導線等の将来候補。
