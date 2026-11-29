@@ -5384,7 +5384,7 @@ CATAASはAPIキーなしで利用し、GIF、文字入れ、アップロード�
 
 利用者が今の気分を選ぶと、しゃりねこがApple Musicで聴く一曲を紹介する独立ページ「しゃりねこ選曲会議」を新設する。iTunes Search APIの試聴音源は曲を確認する補助的なプレビューだけに使用し、連続試聴、プレイリスト、独立した試聴・配信サービスにしない。
 
-第1スプリントは`docs/music-meeting/`の独立ページを直接URLでローカル内覧するまでとし、`docs/home/`、Bot、LIFF、LINEおよび既存ページへ導線を追加しない。第2スプリントで、第1スプリントの確認と承認後にホーム導線を別途追加する。第1スプリントの実装とPCローカル確認は2026-11-29に実施済みであり、公開およびiPhone Safari・LINE内ブラウザー等の実機確認は未完了である。
+第1スプリントは`docs/music-meeting/`の独立ページを直接URLで確認する技術検証とし、`docs/home/`、Bot、LIFF、LINEおよび既存ページへ導線を追加しない。実装、PCローカル確認、GitHub Pages公開およびiOS系ブラウザーでの実機診断は2026年11月29日から30日に実施した。PC公開環境では基本機能が動作し、iPhone SafariおよびLINE内ブラウザーでも成功例はあるが、iTunes Search APIへのブラウザー直接fetchに断続的な`NET`障害があり、モバイル安定提供の受け入れ条件は未完了である。第1スプリントはブラウザー直接fetch方式の技術検証版として完了し、第2スプリントのホーム導線追加は保留する。
 
 ### 65.2 公開構成と正式名称
 
@@ -5392,7 +5392,7 @@ CATAASはAPIキーなしで利用し、GIF、文字入れ、アップロード�
 - HTML：`docs/music-meeting/index.html`
 - JavaScript：`docs/music-meeting/music-meeting.js`
 - バッジ：`docs/music-meeting/assets/listen-on-apple-music-ja-jp.svg`
-- 公開予定パス：`/music-meeting/`
+- 公開パス：`/music-meeting/`
 - 案内文：`今の気分から、今日の一曲を相談します。`
 - 初期表示では検索せず、利用者が気分を選んで開始した場合だけ検索する。
 - JavaScript無効時は機能にJavaScriptが必要であることを表示する。
@@ -5501,7 +5501,7 @@ audioは現在の1曲だけを扱い、`controls`、`preload="none"`、autoplay�
 
 ### 65.12 状態、障害処理およびアクセシビリティ
 
-気分選択、検索中、候補表示、候補0件、通信失敗、初期化失敗を区別する。`NET`限定の自動再試行中は途中のエラー画面を表示せず、最大3回とも`NET`の場合にだけ、技術情報を表示せず「選曲はただいま毛づくろい中です。」と手動再試行導線を表示する。通常モードでは試行回数や技術情報を表示しない。一時診断モード`debug=1`では固定アーティスト名と固定診断コードだけを`textContent`で表示し、2回目成功を`RECOVERED_2`、3回目成功を`RECOVERED_3`、3回とも`NET`を`NET`とする。例外文、URL、レスポンス本文、スタックおよびAPI由来文字列は診断表示しない。必須DOM・設定不正時は通信前に安全停止する。
+気分選択、検索中、候補表示、候補0件、通信失敗、初期化失敗を区別する。`NET`限定の自動再試行中は途中のエラー画面を表示せず、最大3回とも`NET`の場合にだけ「選曲はただいま毛づくろい中です。」と手動再試行導線を表示する。試行回数、内部分類、固定アーティスト診断名、例外文、URL、レスポンス本文、スタックおよびAPI由来文字列等の技術情報を画面表示しない。公開実機診断のため一時導入した`debug=1`による診断表示は、2026年11月30日の診断終了後に完全撤去した。必須DOM・設定不正時は通信前に安全停止する。
 
 ネイティブradio・button、44px以上の操作領域、可視フォーカス、`role="status"`、`aria-live="polite"`を用いる。再抽選は専用busyフラグ、`aria-disabled`、CSSクラスで二重実行を防ぎ、ネイティブdisabled表示とスティッキーホバーによるiOS LINE WebViewの文字消失を避ける。hover指定は`(hover: hover) and (pointer: fine)`内だけに置く。フォーカスを強制移動しない。クリーム系の既存デザインと調和させ、PCと390px幅で横スクロールや破綻を起こさない。
 
@@ -5511,7 +5511,7 @@ audioは現在の1曲だけを扱い、`controls`、`preload="none"`、autoplay�
 
 ### 65.14 非変更対象とスプリント境界
 
-第1スプリントでは`docs/home/`、`docs/detour-meeting/`、`docs/food-meeting/`、その他既存ページ、`docs/index.html`、`src/`、GAS、`.clasp.json`、既存LIFF、LINE、Webhook、Properties、トリガー、配信、GitHub Pages設定、既存素材を変更しない。ホーム入口は作らない。第2スプリントは第1スプリントの実装・ローカル確認と利用者承認後に、`docs/home/`へ導線を追加する別工程とする。
+第1スプリントでは`docs/home/`、`docs/detour-meeting/`、`docs/food-meeting/`、その他既存ページ、`docs/index.html`、`src/`、GAS、`.clasp.json`、既存LIFF、LINE、Webhook、Properties、トリガー、配信、GitHub Pages設定、既存素材を変更しない。ホーム入口は作らない。モバイル安定提供の受け入れ条件が未完了であるため、第2スプリントの`docs/home/`導線追加は保留する。
 
 ### 65.15 第1スプリントの確認手順
 
@@ -5523,9 +5523,9 @@ audioは現在の1曲だけを扱い、`controls`、`preload="none"`、autoplay�
 6. HTTP、不正JSON、欠落、不正URL、timeout、abort、古い応答、連打を確認する。
 7. スクロール、低い画面、reduced-motion、例外保護を確認する。
 8. ローカルHTTPサーバーの直接URLで実API、CORS、画像、試聴、リンクを確認する。
-9. PCと390px幅を確認し、第1スプリントでは公開・外部設定操作を行わない。
+9. PCと390px幅を確認し、公開時も外部設定操作を行わない。
 
-`file://`はCORS等が本番と異なるため、ローカルHTTPの`/music-meeting/`で確認する。実装、ローカルHTTP表示、実API・CORS、PC通常幅およびPC狭幅の確認は2026-11-29に実施済みである。公開、iPhone Safari、LINE内ブラウザーおよび読み上げ等の実機確認は未完了である。
+`file://`はCORS等が本番と異なるため、ローカルHTTPの`/music-meeting/`で確認する。実装、ローカルHTTP表示、実API・CORS、PC通常幅およびPC狭幅の確認は2026年11月29日に実施した。GitHub Pages公開とiPhone Safari・LINE内ブラウザーによる技術診断は2026年11月29日から30日に実施したが、モバイルでの安定動作、読み上げ等の実機確認およびNET限定自動再試行による復旧成功の実機観測は未完了である。
 
 ### 65.16 第1スプリント受け入れ条件
 
@@ -5550,9 +5550,9 @@ audioは現在の1曲だけを扱い、`controls`、`preload="none"`、autoplay�
 - [ ] iOS LINE WebView、reduced-motion、hover、390px表示に配慮する
 - [x] Storage、Cookie、ログイン、個人情報取得、外部フレームワーク等を使わない
 - [x] `docs/home/`、`src/`、既存ページ・外部設定を変更しない
-- [ ] ローカル確認、公開、PC・iPhone Safari・LINE内ブラウザー実機確認を完了する
+- [ ] 公開版のiPhone Safari・LINE内ブラウザーで安定動作を確認し、モバイル提供の受け入れ条件を完了する
 
-チェック済み項目は2026-11-29の実装、静的監査、モックおよびPCローカル確認で完了した。未チェック項目を推測で完了扱いにせず、公開と実機確認を含む第1スプリント全体は未完了のままとする。
+チェック済み項目は2026年11月29日から30日の実装、静的監査、モック、PCローカル確認および公開技術診断で完了した。第1スプリントはブラウザー直接fetch方式の技術検証版として完了するが、未チェックのモバイル安定提供条件を推測で完了扱いにしない。
 
 ### 65.17 第1スプリント実装・ローカル確認記録（2026-11-29）
 
@@ -5603,11 +5603,16 @@ audioは現在の1曲だけを扱い、`controls`、`preload="none"`、autoplay�
 - 公開、commitおよびpush。
 - 季節特集、アーティスト追加、LIFF化、Bot導線等の将来候補。
 
-#### 公開版のiOS系ブラウザー実機診断とNET限定再試行（2026-11-30）
+#### 公開版のiOS系ブラウザー実機診断と第1スプリント結論（2026-11-30）
 
 - iPhone SafariではJoni Mitchellの検索が一度`NET`となり、利用者による手動「もう一度試す」で成功した。
-- LINE内ブラウザーでは、Steely DanがWi-Fiで2回連続`NET`となり、John Coltraneが5Gで2回連続`NET`となった。
+- iPhone SafariではJeff Beckの`NET`も確認した。
+- LINE内ブラウザーではSteely DanがWi-Fiで連続`NET`となり、John Coltraneが5Gで連続`NET`となった。
+- NET限定自動再試行の公開後、LINE内ブラウザー・4GでJoni Mitchellの検索成功を確認した。ただし、自動再試行前の初回要求で成功した可能性を排除できず、`RECOVERED_2`または`RECOVERED_3`による復旧成功は実機観測できていない。
+- 同じLINE内ブラウザー・4G環境でChick Coreaは初回を含む最大3要求後も`NET`となり、手動「もう一度試す」による次の最大3要求後も`NET`となった。
 - 今回の実機障害では`TIMEOUT`、`HTTP`、`JSON`、`VALIDATION`、`NO_CANDIDATES`および`RENDER`は観測されていない。
-- 原因はiOS系ブラウザーからiTunes Search APIへのfetch経路で発生する断続障害と判断する。ただし、Apple側redirect、CORS、WebKitまたはCDNのいずれに起因するかは断定しない。
-- 対応は`NET`に限る最大2回の自動再試行とし、初回を含む要求上限を3回に固定する。その他の障害分類、手動再試行、固定endpointおよび候補検証は変更しない。
-- NET限定自動再試行の公開版における実機効果確認は未完了であり、完了扱いにしない。
+- 障害はアーティスト、候補検証または結果描画ではなく、iOS系ブラウザーからiTunes Search APIへのfetch経路で断続的に発生する`NET`と判断する。ただし、Apple側redirect、CORS、WebKitまたはCDNのいずれに起因するかは断定しない。
+- NET限定自動再試行は維持するが、その自動再試行による復旧成功の実機効果は未確認であり、確認済みとしない。診断に使用した固定アーティスト名と内部診断コードの一時画面表示は撤去し、通常利用者へ技術情報を表示しない。
+- PC公開環境では気分選択、候補表示、試聴、再抽選およびApple Musicリンク等の基本機能が動作した。iPhone SafariおよびLINE内ブラウザーでも成功例はあるが、連続`NET`が再現するため安定動作条件を満たさない。
+- 第1スプリントはブラウザー直接fetch方式の技術検証版として完了する。モバイル安定提供の受け入れ条件は未完了とし、第2スプリントの`docs/home/`導線追加は保留する。
+- 将来の安定提供策として、既存GASを変更しない前提の専用proxy方式を別途設計候補とする。現時点ではproxy、別endpoint、GAS変更および外部設定変更を実施しない。
