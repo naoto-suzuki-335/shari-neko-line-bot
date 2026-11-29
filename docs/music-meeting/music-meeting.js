@@ -6,10 +6,11 @@
 
   const API_ENDPOINT = "https://itunes.apple.com/search";
   const REQUEST_TIMEOUT_MS = 15000;
+  const NET_RETRY_DELAYS_MS = Object.freeze([500,1000]);
   const ERROR_MESSAGE = "選曲はただいま毛づくろい中です。";
   const NO_CANDIDATES_MESSAGE = "候補を見つけられませんでした。もう一度試すか、気分を選び直してください。";
-  const ERROR_KIND = Object.freeze({ http:Symbol("http"), json:Symbol("json"), noCandidates:Symbol("noCandidates"), invalidResponse:Symbol("invalidResponse"), render:Symbol("render") });
-  const DIAGNOSTIC_CODE = Object.freeze({ net:"NET", timeout:"TIMEOUT", http:"HTTP", json:"JSON", validation:"VALIDATION", noCandidates:"NO_CANDIDATES", render:"RENDER" });
+  const ERROR_KIND = Object.freeze({ net:Symbol("net"), timeout:Symbol("timeout"), http:Symbol("http"), json:Symbol("json"), noCandidates:Symbol("noCandidates"), invalidResponse:Symbol("invalidResponse"), render:Symbol("render") });
+  const DIAGNOSTIC_CODE = Object.freeze({ net:"NET", timeout:"TIMEOUT", http:"HTTP", json:"JSON", validation:"VALIDATION", noCandidates:"NO_CANDIDATES", render:"RENDER", recovered2:"RECOVERED_2", recovered3:"RECOVERED_3" });
   class SelectionError extends Error { constructor(kind) { super(); this.name="SelectionError"; this.kind=kind; } }
   const HOSTS = Object.freeze({ api:"itunes.apple.com", preview:"audio-ssl.itunes.apple.com", artwork:"is1-ssl.mzstatic.com", track:"music.apple.com" });
   const artists = Object.freeze({
@@ -124,22 +125,49 @@
       try { window.scrollTo({ top:target, behavior:reduce?"auto":"smooth" }); } catch (_error) { try { window.scrollTo(0,target); } catch (_ignored) {} }
     }));
   }
+  function isCurrentRequest(requestGeneration, controller) { return requestGeneration===generation && activeRequest===controller; }
+  async function fetchPayload(apiUrl, requestGeneration) {
+    const controller=new AbortController(); let timeoutFired=false; activeRequest=controller;
+    const timeout=window.setTimeout(()=>{timeoutFired=true;controller.abort();},REQUEST_TIMEOUT_MS);
+    try {
+      const response=await fetch(apiUrl,{signal:controller.signal});
+      if (!isCurrentRequest(requestGeneration,controller)) return null;
+      if (!response.ok) throw new SelectionError(ERROR_KIND.http);
+      try { return await response.json(); } catch (_error) { throw new SelectionError(ERROR_KIND.json); }
+    } catch (error) {
+      if (!isCurrentRequest(requestGeneration,controller)) return null;
+      if (timeoutFired) throw new SelectionError(ERROR_KIND.timeout);
+      if (error instanceof SelectionError) throw error;
+      throw new SelectionError(ERROR_KIND.net);
+    } finally {
+      window.clearTimeout(timeout);
+      if (activeRequest===controller) activeRequest=null;
+    }
+  }
+  function waitForRetry(delay, requestGeneration) { return new Promise(resolve=>window.setTimeout(()=>resolve(requestGeneration===generation),delay)); }
   async function search(seed) {
     if (isLoading) return;
     if (activeRequest) activeRequest.abort();
-    const requestGeneration=++generation; const controller=new AbortController(); let timeoutFired=false; activeRequest=controller; lastSelection=seed; dom.retry.hidden=true; clearDiagnostic(); dom.status.textContent="一曲相談しています…"; setLoading(true); setRerollBusy(true);
-    const timeout=window.setTimeout(()=>{timeoutFired=true;controller.abort();},REQUEST_TIMEOUT_MS);
+    const requestGeneration=++generation; lastSelection=seed; dom.retry.hidden=true; clearDiagnostic(); dom.status.textContent="一曲相談しています…"; setLoading(true); setRerollBusy(true);
     try {
-      const response=await fetch(buildApiUrl(seed.artist),{signal:controller.signal});
-      if (!response.ok) throw new SelectionError(ERROR_KIND.http);
-      let payload;
-      try { payload=await response.json(); } catch (_error) { throw new SelectionError(ERROR_KIND.json); }
-      if (requestGeneration!==generation || activeRequest!==controller) return;
+      const apiUrl=buildApiUrl(seed.artist);
+      let payload=null, attempt=0;
+      while (attempt<3) {
+        attempt+=1;
+        try { payload=await fetchPayload(apiUrl,requestGeneration); }
+        catch (error) {
+          if (error instanceof SelectionError && error.kind===ERROR_KIND.net && attempt<3) { if (!await waitForRetry(NET_RETRY_DELAYS_MS[attempt-1],requestGeneration)) return; continue; }
+          throw error;
+        }
+        break;
+      }
+      if (requestGeneration!==generation || payload===null) return;
       const nextCandidates=validatePayload(payload,seed.artist); if (nextCandidates===null) throw new SelectionError(ERROR_KIND.invalidResponse); if (nextCandidates.length===0) throw new SelectionError(ERROR_KIND.noCandidates);
       currentShelf=seed.shelf; currentArtist=seed.artist; candidates=nextCandidates; remainingIds=candidates.map(track=>track.trackId); currentTrackId=null; const track=nextTrack(); if (!track) throw new SelectionError(ERROR_KIND.invalidResponse);
       try { renderTrack(track); } catch (_error) { throw new SelectionError(ERROR_KIND.render); }
-    } catch (error) { if (requestGeneration===generation && activeRequest===controller) { if (error instanceof SelectionError && error.kind===ERROR_KIND.noCandidates) renderNoCandidates(seed.artist); else if (timeoutFired) renderError(seed.artist,DIAGNOSTIC_CODE.timeout); else if (error instanceof SelectionError && error.kind===ERROR_KIND.http) renderError(seed.artist,DIAGNOSTIC_CODE.http); else if (error instanceof SelectionError && error.kind===ERROR_KIND.json) renderError(seed.artist,DIAGNOSTIC_CODE.json); else if (error instanceof SelectionError && error.kind===ERROR_KIND.invalidResponse) renderError(seed.artist,DIAGNOSTIC_CODE.validation); else if (error instanceof SelectionError && error.kind===ERROR_KIND.render) renderError(seed.artist,DIAGNOSTIC_CODE.render); else renderError(seed.artist,DIAGNOSTIC_CODE.net); } }
-    finally { window.clearTimeout(timeout); if (requestGeneration===generation && activeRequest===controller) { activeRequest=null; setLoading(false); setRerollBusy(false); } }
+      if (attempt===2) renderDiagnostic(seed.artist,DIAGNOSTIC_CODE.recovered2); else if (attempt===3) renderDiagnostic(seed.artist,DIAGNOSTIC_CODE.recovered3);
+    } catch (error) { if (requestGeneration===generation) { if (error instanceof SelectionError && error.kind===ERROR_KIND.noCandidates) renderNoCandidates(seed.artist); else if (error instanceof SelectionError && error.kind===ERROR_KIND.timeout) renderError(seed.artist,DIAGNOSTIC_CODE.timeout); else if (error instanceof SelectionError && error.kind===ERROR_KIND.http) renderError(seed.artist,DIAGNOSTIC_CODE.http); else if (error instanceof SelectionError && error.kind===ERROR_KIND.json) renderError(seed.artist,DIAGNOSTIC_CODE.json); else if (error instanceof SelectionError && error.kind===ERROR_KIND.invalidResponse) renderError(seed.artist,DIAGNOSTIC_CODE.validation); else if (error instanceof SelectionError && error.kind===ERROR_KIND.render) renderError(seed.artist,DIAGNOSTIC_CODE.render); else renderError(seed.artist,DIAGNOSTIC_CODE.net); } }
+    finally { if (requestGeneration===generation) { activeRequest=null; setLoading(false); setRerollBusy(false); } }
   }
   function selectedMood() { const input=document.querySelector('input[name="mood"]:checked'); return input ? input.value : ""; }
   function startSelected() { const seed=chooseSeed(selectedMood()); if (!seed) { dom.status.textContent="気分を選んでください。"; return; } search(seed); }
@@ -149,7 +177,7 @@
     try { const track=nextTrack(); if (track) renderTrack(track); }
     finally { setRerollBusy(false); }
   }
-  function clearSelection() { candidates=[]; remainingIds=[]; currentTrackId=null; currentShelf=null; currentArtist=null; lastSelection=null; scrollGeneration+=1; clearAudio(); dom.result.hidden=true; dom.retry.hidden=true; dom.status.textContent=""; clearDiagnostic(); setRerollBusy(false); }
+  function clearSelection() { generation+=1; if(activeRequest) activeRequest.abort(); activeRequest=null; setLoading(false); candidates=[]; remainingIds=[]; currentTrackId=null; currentShelf=null; currentArtist=null; lastSelection=null; scrollGeneration+=1; clearAudio(); dom.result.hidden=true; dom.retry.hidden=true; dom.status.textContent=""; clearDiagnostic(); setRerollBusy(false); }
   function reset() { generation+=1; if(activeRequest) activeRequest.abort(); activeRequest=null; setLoading(false); candidates=[]; remainingIds=[]; currentTrackId=null; currentShelf=null; currentArtist=null; lastSelection=null; scrollGeneration+=1; clearAudio(); dom.result.hidden=true; dom.retry.hidden=true; dom.status.textContent=""; clearDiagnostic(); setRerollBusy(false); document.querySelectorAll('input[name="mood"]').forEach(input=>{input.checked=false;}); }
   const required=Object.values(dom);
   if (required.some(value=>!value) || !validConfiguration()) { if(dom.status) dom.status.textContent=ERROR_MESSAGE; return; }

@@ -5451,7 +5451,7 @@ APIキー不要のiTunes Search APIをブラウザーから直接HTTPS fetchし�
 - `explicit=No`
 - `limit=25`
 
-選曲開始1回につきAPI要求は1回だけとし、「もう一度選ぶ」は取得済み候補だけを使って再通信しない。気分変更後の開始は新しい1回とし、以前の候補と履歴を破棄する。15秒timeout、`AbortController`、generation番号、通信中フラグで二重実行と古い応答を防ぐ。自動再試行・無限再試行を行わない。
+選曲開始1回につきAPI要求は通常1回だけとし、fetch拒否、CORS、redirect追跡失敗等を含む`NET`分類に限り、約500ms、約1000msの待機を挟んで最大2回自動再試行する。初回を含む要求上限は3回とし、各試行に新しい`AbortController`と15秒timeoutを使用してtimerを必ず解放する。再試行では同じ固定アーティスト、artistIdおよびAPI URLを使用し、アーティストを再抽選しない。`TIMEOUT`、`HTTP`、`JSON`、`VALIDATION`、`NO_CANDIDATES`および`RENDER`では自動再試行しない。通信中表示とbusy状態は一連の試行中維持し、気分変更、リセットまたはgeneration変更で古くなった処理は、待機中・通信中を問わず以後の要求、結果描画およびエラー描画を行わない。ユーザー操作によるabortおよび古い世代の破棄を`NET`として再試行せず、無限再試行を行わない。「もう一度選ぶ」は取得済み候補だけを使って再通信せず、障害後の手動「もう一度試す」は維持する。気分変更後の開始は新しい処理とし、以前の候補と履歴を破棄する。
 
 ### 65.6 API応答と候補の検証
 
@@ -5501,7 +5501,7 @@ audioは現在の1曲だけを扱い、`controls`、`preload="none"`、autoplay�
 
 ### 65.12 状態、障害処理およびアクセシビリティ
 
-気分選択、検索中、候補表示、候補0件、通信失敗、初期化失敗を区別する。失敗時は技術情報を表示せず「選曲はただいま毛づくろい中です。」と手動再試行導線を表示する。必須DOM・設定不正時は通信前に安全停止する。
+気分選択、検索中、候補表示、候補0件、通信失敗、初期化失敗を区別する。`NET`限定の自動再試行中は途中のエラー画面を表示せず、最大3回とも`NET`の場合にだけ、技術情報を表示せず「選曲はただいま毛づくろい中です。」と手動再試行導線を表示する。通常モードでは試行回数や技術情報を表示しない。一時診断モード`debug=1`では固定アーティスト名と固定診断コードだけを`textContent`で表示し、2回目成功を`RECOVERED_2`、3回目成功を`RECOVERED_3`、3回とも`NET`を`NET`とする。例外文、URL、レスポンス本文、スタックおよびAPI由来文字列は診断表示しない。必須DOM・設定不正時は通信前に安全停止する。
 
 ネイティブradio・button、44px以上の操作領域、可視フォーカス、`role="status"`、`aria-live="polite"`を用いる。再抽選は専用busyフラグ、`aria-disabled`、CSSクラスで二重実行を防ぎ、ネイティブdisabled表示とスティッキーホバーによるiOS LINE WebViewの文字消失を避ける。hover指定は`(hover: hover) and (pointer: fine)`内だけに置く。フォーカスを強制移動しない。クリーム系の既存デザインと調和させ、PCと390px幅で横スクロールや破綻を起こさない。
 
@@ -5519,10 +5519,11 @@ audioは現在の1曲だけを扱い、`controls`、`preload="none"`、autoplay�
 2. 公式SVGバッジを手動取得し、未改変・1個・Identity Guidelines適合を確認する。
 3. HTML、JavaScript、設定、用途別hostを静的確認する。
 4. 構文、固定モック、重複排除、0件・1件、一巡、再抽選、別ID除外を確認する。
-5. HTTP、不正JSON、欠落、不正URL、timeout、abort、古い応答、連打を確認する。
-6. スクロール、低い画面、reduced-motion、例外保護を確認する。
-7. ローカルHTTPサーバーの直接URLで実API、CORS、画像、試聴、リンクを確認する。
-8. PCと390px幅を確認し、第1スプリントでは公開・外部設定操作を行わない。
+5. `NET`初回成功、2回目成功、3回目成功、3回失敗、約500ms・約1000msの待機、待機中のgeneration変更を確認する。
+6. HTTP、不正JSON、欠落、不正URL、timeout、abort、古い応答、連打を確認する。
+7. スクロール、低い画面、reduced-motion、例外保護を確認する。
+8. ローカルHTTPサーバーの直接URLで実API、CORS、画像、試聴、リンクを確認する。
+9. PCと390px幅を確認し、第1スプリントでは公開・外部設定操作を行わない。
 
 `file://`はCORS等が本番と異なるため、ローカルHTTPの`/music-meeting/`で確認する。実装、ローカルHTTP表示、実API・CORS、PC通常幅およびPC狭幅の確認は2026-11-29に実施済みである。公開、iPhone Safari、LINE内ブラウザーおよび読み上げ等の実機確認は未完了である。
 
@@ -5534,7 +5535,7 @@ audioは現在の1曲だけを扱い、`controls`、`preload="none"`、autoplay�
 - [x] 検索語・主要artistId・許可artistId配列が分離される
 - [x] おまかせが棚、棚内の順で均等抽選する
 - [x] ジャンル語・自由入力を検索語に使わない
-- [x] 固定APIパラメーター、1開始1要求、再抽選通信なしを満たす
+- [x] 固定APIパラメーター、通常1要求・`NET`時最大3要求、再抽選通信なしを満たす
 - [x] song、notExplicit、artistId、必須項目、URL、trackId重複を検証する
 - [x] 同じ主要artistIdの共同名義を許可し、別artistIdとPat Metheny Groupを除外する
 - [x] 一巡まで重複せず、一巡後も現在曲を直後に出さない
@@ -5601,3 +5602,12 @@ audioは現在の1曲だけを扱い、`controls`、`preload="none"`、autoplay�
 - 第2スプリントの`docs/home/`導線。
 - 公開、commitおよびpush。
 - 季節特集、アーティスト追加、LIFF化、Bot導線等の将来候補。
+
+#### 公開版のiOS系ブラウザー実機診断とNET限定再試行（2026-11-30）
+
+- iPhone SafariではJoni Mitchellの検索が一度`NET`となり、利用者による手動「もう一度試す」で成功した。
+- LINE内ブラウザーでは、Steely DanがWi-Fiで2回連続`NET`となり、John Coltraneが5Gで2回連続`NET`となった。
+- 今回の実機障害では`TIMEOUT`、`HTTP`、`JSON`、`VALIDATION`、`NO_CANDIDATES`および`RENDER`は観測されていない。
+- 原因はiOS系ブラウザーからiTunes Search APIへのfetch経路で発生する断続障害と判断する。ただし、Apple側redirect、CORS、WebKitまたはCDNのいずれに起因するかは断定しない。
+- 対応は`NET`に限る最大2回の自動再試行とし、初回を含む要求上限を3回に固定する。その他の障害分類、手動再試行、固定endpointおよび候補検証は変更しない。
+- NET限定自動再試行の公開版における実機効果確認は未完了であり、完了扱いにしない。
