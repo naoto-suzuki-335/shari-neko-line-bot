@@ -55,7 +55,10 @@ function unavailableResponse(cors, diagnostic, code) {
 }
 
 function httpDiagnostic(status) {
-  if (status >= 400 && status < 500) return "HTTP_4XX";
+  if (status === 403) return "HTTP_403";
+  if (status === 404) return "HTTP_404";
+  if (status === 429) return "HTTP_429";
+  if (status >= 400 && status < 500) return "HTTP_OTHER_4XX";
   if (status >= 500 && status < 600) return "HTTP_5XX";
   return "HTTP_OTHER";
 }

@@ -192,7 +192,10 @@ test("通常リクエストの503には診断ヘッダーを付けない", async
 const diagnosticCases = [
   ["FETCH", async () => { throw new Error("private exception detail"); }],
   ["REDIRECT", async () => new Response("private redirect body", { status: 302, headers: { Location: "https://private.example/path" } })],
-  ["HTTP_4XX", async () => new Response("private 404 body", { status: 404 })],
+  ["HTTP_403", async () => new Response("private forbidden body", { status: 403 })],
+  ["HTTP_404", async () => new Response("private missing body", { status: 404 })],
+  ["HTTP_429", async () => new Response("private rate limit body", { status: 429 })],
+  ["HTTP_OTHER_4XX", async () => new Response("private client error body", { status: 418 })],
   ["HTTP_5XX", async () => new Response("private 500 body", { status: 500 })],
   ["HTTP_OTHER", async () => ({ status: 0, ok: false })],
   ["JSON", async () => new Response("private invalid json", { status: 200 })]
@@ -213,7 +216,7 @@ for (const [code, mock] of diagnosticCases) {
     assert.equal(result.headers.get("Access-Control-Allow-Origin"), ALLOWED_ORIGIN);
     assert.equal(body, '{"error":"upstream_unavailable"}');
     assert.doesNotMatch(body, /private|itunes\.apple\.com|https?:\/\/|404|500/);
-    assert.doesNotMatch(result.headers.get("X-Shari-Diagnostic"), /private|https?:\/\/|302|404|500/);
+    assert.doesNotMatch(result.headers.get("X-Shari-Diagnostic"), /private|https?:\/\//);
   });
 }
 
