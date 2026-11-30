@@ -47,22 +47,6 @@ function corsHeaders(origin) {
   };
 }
 
-function unavailableResponse(cors, diagnostic, code) {
-  return response(ERROR_BODIES.unavailable, 503, {
-    ...cors,
-    ...(diagnostic ? { "X-Shari-Diagnostic": code } : {})
-  });
-}
-
-function httpDiagnostic(status) {
-  if (status === 403) return "HTTP_403";
-  if (status === 404) return "HTTP_404";
-  if (status === 429) return "HTTP_429";
-  if (status >= 400 && status < 500) return "HTTP_OTHER_4XX";
-  if (status >= 500 && status < 600) return "HTTP_5XX";
-  return "HTTP_OTHER";
-}
-
 function buildUpstreamUrl(artistId) {
   const term = ARTISTS[artistId];
   if (!term) return null;
@@ -80,7 +64,6 @@ function buildUpstreamUrl(artistId) {
 
 async function handleRequest(request, env) {
   const url = new URL(request.url);
-  const diagnostic = url.searchParams.getAll("diagnostic").includes("1");
   const allowedOrigin = typeof env?.ALLOWED_ORIGIN === "string" ? env.ALLOWED_ORIGIN : "";
   const origin = request.headers.get("Origin") || "";
   if (!allowedOrigin || origin !== allowedOrigin) {
@@ -117,14 +100,14 @@ async function handleRequest(request, env) {
       redirect: "manual"
     });
   } catch (_error) {
-    return unavailableResponse(cors, diagnostic, "FETCH");
+    return response(ERROR_BODIES.unavailable, 503, cors);
   }
 
   if (upstream.status >= 300 && upstream.status < 400) {
-    return unavailableResponse(cors, diagnostic, "REDIRECT");
+    return response(ERROR_BODIES.unavailable, 503, cors);
   }
   if (!upstream.ok) {
-    return unavailableResponse(cors, diagnostic, httpDiagnostic(upstream.status));
+    return response(ERROR_BODIES.unavailable, 503, cors);
   }
 
   let body;
@@ -132,7 +115,7 @@ async function handleRequest(request, env) {
     body = await upstream.text();
     JSON.parse(body);
   } catch (_error) {
-    return unavailableResponse(cors, diagnostic, "JSON");
+    return response(ERROR_BODIES.unavailable, 503, cors);
   }
 
   return new Response(body, {

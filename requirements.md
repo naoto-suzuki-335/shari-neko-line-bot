@@ -5685,4 +5685,14 @@ Node標準テストで外部通信をモックし、固定15件、固定URLと�
 - [ ] 第2スプリントの`docs/home/`導線追加。
 - [ ] commitおよびpush。
 
-現時点のWorkerは未公開であり、既存ページは引き続きiTunes Search APIへ直接fetchする。接続切替は、Workerを別途監査・公開し、PCおよびiOS系ブラウザーで実機確認した後の承認事項とする。
+ローカル実装完了時点のWorkerは未公開であり、既存ページは引き続きiTunes Search APIへ直接fetchする。接続切替は、Workerを別途監査・公開し、PCおよびiOS系ブラウザーで実機確認した後の承認事項とする。
+
+### 66.7 Cloudflare Worker公開検証結果
+
+- Cloudflare Worker名は`shari-neko-music-search-proxy`、Production URLは[https://shari-neko-music-search-proxy.naoto-suzuki-335.workers.dev](https://shari-neko-music-search-proxy.naoto-suzuki-335.workers.dev)とする。
+- GitHub連携の対象は`naoto-suzuki-335/shari-neko-line-bot`の1リポジトリだけとした。Preview URLは無効とし、検証時はProduction URLだけを有効化した。
+- PCからApple APIへ同一検索条件で直接要求した場合はHTTP 200となったが、Worker経由では固定503となった。
+- 公開検証用の一時診断により、Apple upstreamのHTTP 429を確認した。redirect、fetch例外またはJSON異常ではなかった。一時診断ヘッダーと診断用分類コードは検証終了後に撤去し、固定503本文と詳細非公開を維持する。
+- PC直接要求との差から、Cloudflareの共有通信経路でAppleのレート制限に当たる可能性が高いと判断する。ただし、Apple側の具体的な制限条件までは断定しない。
+- 現段階では選曲会議ページをWorkerへ切り替えない。既存ページ、`docs/home/`の導線および既存GASは変更しない。
+- 次案として、キャッシュ方式または別通信経路を改めて設計する。設計・監査・実機確認前に既存ページの接続先を変更しない。
