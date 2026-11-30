@@ -5616,3 +5616,73 @@ audioは現在の1曲だけを扱い、`controls`、`preload="none"`、autoplay�
 - PC公開環境では気分選択、候補表示、試聴、再抽選およびApple Musicリンク等の基本機能が動作した。iPhone SafariおよびLINE内ブラウザーでも成功例はあるが、連続`NET`が再現するため安定動作条件を満たさない。
 - 第1スプリントはブラウザー直接fetch方式の技術検証版として完了する。モバイル安定提供の受け入れ条件は未完了とし、第2スプリントの`docs/home/`導線追加は保留する。
 - 将来の安定提供策として、既存GASを変更しない前提の専用proxy方式を別途設計候補とする。現時点ではproxy、別endpoint、GAS変更および外部設定変更を実施しない。
+
+## 66. しゃりねこ選曲会議（第2スプリント：専用proxy技術検証）
+
+### 66.1 目的と範囲
+
+iOS系ブラウザーからiTunes Search APIへの直接fetchで発生する断続的な`NET`障害に対する別設計候補として、Cloudflare Workersによるしゃりねこ選曲会議専用proxyを独立実装する。第2スプリントの本段階は`workers/music-search-proxy/`のローカル実装とモック検査だけを対象とし、Cloudflareへの接続、ログイン、デプロイ、GitHub連携、既存ページの接続切替、`docs/home/`への導線追加は行わない。
+
+既存GAS、`src/`、`gas/`、`docs/`、既存LIFF、LINE設定、Pages設定および既存ページは変更しない。proxyは既存GASから独立し、GASを変更または経由しない。
+
+### 66.2 公開インターフェースとCORS
+
+- 公開endpointは`/v1/search`だけとする。
+- `GET`とCORS preflight用`OPTIONS`だけを許可し、その他のmethodは`405`とする。
+- ブラウザーから受け取る検索指定は`artistId`だけとし、第65章の固定15件との完全一致だけを許可する。欠損または未登録値は`400`とする。
+- CORSは環境変数`ALLOWED_ORIGIN`との完全一致だけを許可し、本番想定値は`https://naoto-suzuki-335.github.io`とする。許可外またはOrigin欠損は`403`とする。
+- 全応答に`Cache-Control: no-store`を設定する。許可したCORS応答だけに当該Originの`Access-Control-Allow-Origin`を設定する。
+
+### 66.3 固定アーティストとupstream要求
+
+Workerは次の対応を内部固定し、検索語をブラウザーから受け取らない。
+
+| 固定検索語 | artistId |
+|---|---:|
+| Carpenters | `117982008` |
+| Burt Bacharach | `39042` |
+| Bill Evans | `117975` |
+| Pat Metheny | `113526` |
+| Jim Hall | `125367` |
+| Keith Jarrett | `72348` |
+| Stevie Wonder | `46726` |
+| Jamiroquai | `475902` |
+| The Brand New Heavies | `4392985` |
+| Steely Dan | `59606` |
+| Donny Hathaway | `259459` |
+| Joni Mitchell | `203373` |
+| Chick Corea | `117338` |
+| John Coltrane | `120199` |
+| Jeff Beck | `476310` |
+
+upstreamは`https://itunes.apple.com/search`だけとし、`term`はartistIdに対応する固定検索語、その他は`country=jp`、`media=music`、`entity=song`、`attribute=artistTerm`、`explicit=No`、`limit=25`に固定する。現行実装にない`lang`は追加しない。任意URL、任意検索語または追加APIパラメータを受け付けず、open proxyにしない。
+
+### 66.4 upstream応答と障害処理
+
+upstream fetchは1要求につき最大1回とし、Worker自身による自動再試行を行わない。redirectは`manual`とし、自動追跡しない。通信失敗、redirectおよび非2xx応答は、例外文、URL、upstream本文その他の詳細を外部へ転送せず、`503`と固定JSONを返す。
+
+upstreamが2xxの場合だけ、そのJSON本文を`application/json`として返す。Cookie、Storage、Analytics、KV、D1、R2、秘密情報およびログ保存を使用せず、`console.log`等で要求内容または応答内容を記録しない。
+
+### 66.5 ローカル構成と検査
+
+- `workers/music-search-proxy/package.json`
+- `workers/music-search-proxy/wrangler.jsonc`
+- `workers/music-search-proxy/src/index.js`
+- `workers/music-search-proxy/test/index.test.js`
+- `workers/music-search-proxy/README.md`
+
+Node標準テストで外部通信をモックし、固定15件、固定URLと全パラメータ、未登録・欠損artistId、任意URL・検索語の非採用、CORS、OPTIONS、method制限、upstream 200・301・404・500・例外、固定エラー、`no-store`およびfetch上限1回を確認する。
+
+### 66.6 未公開状態と未完了事項
+
+- [x] 専用Workerのローカル実装を作成する。
+- [x] 外部通信を行わないモックテストを作成する。
+- [ ] Cloudflareアカウントへの接続と設定確認。
+- [ ] Workerのデプロイと公開URL確認。
+- [ ] 本番`ALLOWED_ORIGIN`でのCORS確認。
+- [ ] iPhone SafariおよびLINE内ブラウザーによる実機安定性確認。
+- [ ] 既存ページの接続先をproxyへ切り替える判断と実装。
+- [ ] 第2スプリントの`docs/home/`導線追加。
+- [ ] commitおよびpush。
+
+現時点のWorkerは未公開であり、既存ページは引き続きiTunes Search APIへ直接fetchする。接続切替は、Workerを別途監査・公開し、PCおよびiOS系ブラウザーで実機確認した後の承認事項とする。

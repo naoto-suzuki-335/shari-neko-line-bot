@@ -1,0 +1,13 @@
+{
+  "name": "shari-neko-music-search-proxy",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/index.js"
+  },
+  "devDependencies": {
+    "wrangler": "4.169.1"
+  }
+}
