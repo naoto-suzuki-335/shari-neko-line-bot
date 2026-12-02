@@ -5696,3 +5696,53 @@ Node標準テストで外部通信をモックし、固定15件、固定URLと�
 - PC直接要求との差から、Cloudflareの共有通信経路でAppleのレート制限に当たる可能性が高いと判断する。ただし、Apple側の具体的な制限条件までは断定しない。
 - 現段階では選曲会議ページをWorkerへ切り替えない。既存ページ、`docs/home/`の導線および既存GASは変更しない。
 - 次案として、キャッシュ方式または別通信経路を改めて設計する。設計・監査・実機確認前に既存ページの接続先を変更しない。
+
+## 67. しゃりねこ選曲会議（静的音楽カタログ方式）
+
+### 67.1 目的と第1段階の範囲
+
+Apple Search APIへのブラウザー直接通信およびCloudflare共有通信経路で安定提供条件を満たせなかったため、GitHub Pages内の静的JSONを同一Originで参照する方式を次の設計候補とする。PCでだけ実行するNode.js生成スクリプトがApple APIを低頻度で取得し、検証済みの表示用最小項目だけを`docs/music-meeting/data/catalog.json`へ出力する。
+
+第1段階では`requirements.md`への正本化、固定設定、生成処理、二段階検証のうち生成側検証、および外部通信をすべてモックしたNode標準テストだけを実装する。Apple APIへの実通信、`catalog.json`の本番生成、`docs/music-meeting/`、現行公開ページ、Cloudflare Worker、既存GAS、`docs/home/`および外部設定は変更しない。現行ページは実装・公開・実機確認が完了して別途承認されるまで切り替えない。
+
+### 67.2 固定アーティストとApple API条件
+
+第65章と同じ固定15アーティスト、固定検索語、主要artistIdおよび許可artistId配列を使用する。The Brand New Heaviesを含み、Earth, Wind & FireおよびPat Metheny Groupの`115059`を含めない。設定は`scripts/music-meeting/catalog-config.mjs`へ固定し、任意アーティスト、任意検索語、ジャンル語および任意URLを受け付けない。
+
+endpointは`https://itunes.apple.com/search`だけとし、各要求は固定検索語を`term`に設定し、`country=jp`、`media=music`、`entity=song`、`attribute=artistTerm`、`explicit=No`、`limit=25`を使用する。`lang`は追加しない。固定設定は件数、順序、検索語、主要artistId、許可artistId配列、不明キー、検索語重複およびartistId重複を検証する。15アーティストを設定順に直列取得し、要求開始間隔を4,000ms以上として20要求/分を超えない。各要求は新しい`AbortController`と15秒timeoutを使用し、成功・失敗を問わずtimerを解放する。初版の生成処理は自動再試行を行わない。
+
+### 67.3 カタログ構造と保存項目
+
+カタログは`schemaVersion=1`、UTC ISO 8601形式の`generatedAt`、固定endpointと固定API条件を表す`source`、固定15件の`artists`を持つ。初版では`expiresAt`を導入せず、期限判定は行わない。各artist entryは固定検索語、主要artistId、許可artistId配列および1件以上の検証済みtracksを持つ。
+
+trackへ保存する必須項目は`trackId`、`artistId`、`trackName`、`artistName`、`collectionName`、`previewUrl`、`artworkUrl100`および`trackViewUrl`だけとし、安全な非空文字列である場合だけ`primaryGenreName`を追加する。Apple APIの生レスポンス、試聴音源、artwork画像、不要なAPI項目、エラー本文、Cookieおよび認証情報を保存しない。previewとartworkはApple由来URLを保存するだけとし、音源・画像ファイルを生成しない。
+
+### 67.4 生成時検証
+
+APIトップレベルは`resultCount`が0以上の安全な整数、`results`が配列、両者の件数が一致することを必須とする。候補は第65章と同じく`wrapperType=track`、`kind=song`、`trackExplicitness=notExplicit`、安全な正の整数の`trackId`と`artistId`、許可artistId一致、非空の曲名・アーティスト名・アルバム名、および検証済みURLを必須とする。現行ページの候補集合と抽選履歴が選択された固定アーティスト単位であること、および固定15件の主要artistIdが重複しないことに合わせ、`trackId`は各artist entry内で重複排除し、カタログ全体では重複を禁止しない。不正候補を保存せず、各固定アーティストの有効候補が0件の場合は生成全体を失敗させる。
+
+URLは元文字列のauthorityと`URL`解析結果の両方を確認し、`https:`、空のusername・password、明示portなし、完全一致hostを必須とする。Search APIは`itunes.apple.com`、previewは`audio-ssl.itunes.apple.com`、artworkは`is1-ssl.mzstatic.com`、track linkは`music.apple.com`だけを許可し、用途間で流用しない。
+
+完成したオブジェクトをカタログスキーマで検証し、完成先と同じディレクトリに衝突しない一時名でUTF-8 JSONとして書き出す。書き出した一時ファイルを再読込・JSON解析・再検証し、すべて成功した場合だけ`catalog.json`へ原子的に置換する。Windowsを含む対象環境で既存ファイルの置換を検査し、通信、HTTP、JSON、候補、書込、再読込検証または置換の途中で失敗した場合は一時ファイルを削除し、既存`catalog.json`を変更しない。
+
+### 67.5 ブラウザー読込時の将来要件
+
+将来のブラウザー実装は同一Originの固定相対URL`./data/catalog.json`だけを取得し、生成時検証を信用せず独立してスキーマ、固定15件、固定条件、artistId、必須項目および用途別hostを再検証する。不正候補は安全に除外し、カタログ全体、固定設定または対象アーティストが利用不能な場合は正式文言「選曲はただいま毛づくろい中です。」と手動再試行導線を表示する。
+
+preview音源とartwork画像は保存せず、検証済みApple URLから従来どおり読み込む。Apple公式バッジ、`provided courtesy of iTunes`、Apple Musicへの導線、補助的な試聴という位置付け、autoplay禁止、保存禁止およびApple公式利用条件への適合を維持する。再抽選、一巡制御、直前曲除外および気分変更時リセットは取得済みカタログ候補だけで行い、再抽選では通信しない。
+
+### 67.6 第1段階の検査と未完了事項
+
+- [x] 固定15件と現行検索語・artistIdを設定として実装する。
+- [x] 固定endpoint、固定API条件、15秒timeoutおよび4,000ms以上の直列要求制御を実装する。
+- [x] Node標準機能だけで生成時検証と原子的置換を実装する。
+- [x] 外部通信をすべてモックし、固定値、重複拒否、要求順序、間隔、timeout、候補検証、最小項目、各失敗時の旧内容維持・一時ファイル削除および成功時置換を検査する。
+- [ ] Apple公式の最新利用条件と静的メタデータ保持方針を再確認する。
+- [ ] PCからApple APIへ実通信してカタログを生成する。
+- [ ] `docs/music-meeting/data/catalog.json`を追加・監査する。
+- [ ] ブラウザー側の独立検証と静的カタログ読込を実装する。
+- [ ] ローカル、PC公開URL、iPhone SafariおよびLINE内ブラウザーで実機確認する。
+- [ ] 現行ページの接続先切替を承認する。
+- [ ] 第2スプリントの`docs/home/`導線を承認・実装する。
+
+Cloudflare Workerと既存GASは変更せず、静的カタログ方式の代替経路としても使用しない。ホーム導線は引き続き保留する。
