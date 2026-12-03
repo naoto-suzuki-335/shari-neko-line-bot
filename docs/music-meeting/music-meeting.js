@@ -4,14 +4,16 @@
   if (window.__sharinekoMusicMeetingInitialized) return;
   window.__sharinekoMusicMeetingInitialized = true;
 
-  const API_ENDPOINT = "https://itunes.apple.com/search";
+  const CATALOG_URL = "./data/catalog.json";
+  const SCHEMA_VERSION = 1;
+  const CATALOG_SOURCE = Object.freeze({ endpoint:"https://itunes.apple.com/search", country:"jp", media:"music", entity:"song", attribute:"artistTerm", explicit:"No", limit:"25" });
   const REQUEST_TIMEOUT_MS = 15000;
   const NET_RETRY_DELAYS_MS = Object.freeze([500,1000]);
   const ERROR_MESSAGE = "選曲はただいま毛づくろい中です。";
   const NO_CANDIDATES_MESSAGE = "候補を見つけられませんでした。もう一度試すか、気分を選び直してください。";
   const ERROR_KIND = Object.freeze({ net:Symbol("net"), timeout:Symbol("timeout"), http:Symbol("http"), json:Symbol("json"), noCandidates:Symbol("noCandidates"), invalidResponse:Symbol("invalidResponse"), render:Symbol("render") });
   class SelectionError extends Error { constructor(kind) { super(); this.name="SelectionError"; this.kind=kind; } }
-  const HOSTS = Object.freeze({ api:"itunes.apple.com", preview:"audio-ssl.itunes.apple.com", artwork:"is1-ssl.mzstatic.com", track:"music.apple.com" });
+  const HOSTS = Object.freeze({ preview:"audio-ssl.itunes.apple.com", artwork:"is1-ssl.mzstatic.com", track:"music.apple.com" });
   const artists = Object.freeze({
     carpenters:Object.freeze({ label:"Carpenters", term:"Carpenters", primaryArtistId:117982008, allowedArtistIds:Object.freeze([117982008]) }),
     burtBacharach:Object.freeze({ label:"Burt Bacharach", term:"Burt Bacharach", primaryArtistId:39042, allowedArtistIds:Object.freeze([39042]) }),
@@ -41,6 +43,8 @@
     form:document.getElementById("music-form"), start:document.getElementById("music-start"), status:document.getElementById("music-status"), retry:document.getElementById("music-retry"), result:document.getElementById("music-result"), artwork:document.getElementById("music-artwork"), selection:document.getElementById("music-selection"), track:document.getElementById("music-track"), artist:document.getElementById("music-artist"), album:document.getElementById("music-album"), genreRow:document.getElementById("music-genre-row"), genre:document.getElementById("music-genre"), preview:document.getElementById("music-preview"), appleLink:document.getElementById("music-apple-link"), singleNote:document.getElementById("music-single-note"), reroll:document.getElementById("music-reroll"), reset:document.getElementById("music-reset")
   };
   let activeRequest = null;
+  let catalogCache = null;
+  let catalogPromise = null;
   let generation = 0;
   let isLoading = false;
   let rerollBusy = false;
@@ -68,22 +72,34 @@
     if (Object.keys(artists).length !== 15 || shelfKeys.length !== 5) return false;
     return Object.entries(artists).every(([key, artist]) => nonEmpty(key) && nonEmpty(artist.label) && nonEmpty(artist.term) && isSafeInteger(artist.primaryArtistId) && artist.allowedArtistIds.length > 0 && artist.allowedArtistIds.includes(artist.primaryArtistId) && new Set(artist.allowedArtistIds).size === artist.allowedArtistIds.length) && shelfKeys.every(key => shelves[key].artistKeys.length > 0 && shelves[key].artistKeys.every(artistKey => artists[artistKey]));
   }
-  function buildApiUrl(artist) {
-    const url = new URL(API_ENDPOINT);
-    url.searchParams.set("term", artist.term); url.searchParams.set("country", "jp"); url.searchParams.set("media", "music"); url.searchParams.set("entity", "song"); url.searchParams.set("attribute", "artistTerm"); url.searchParams.set("explicit", "No"); url.searchParams.set("limit", "25");
-    if (url.hostname !== HOSTS.api) throw new Error("Invalid endpoint");
-    return url.href;
+  function hasExactKeys(value, required, optional) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const keys=Object.keys(value).sort(), allowed=[...required,...optional].sort();
+    return keys.length>=required.length && keys.every(key=>allowed.includes(key)) && required.every(key=>keys.includes(key));
   }
-  function validateTrack(item, artist) {
-    if (!item || typeof item !== "object" || item.wrapperType !== "track" || item.kind !== "song" || item.trackExplicitness !== "notExplicit" || !isSafeInteger(item.trackId) || !isSafeInteger(item.artistId) || !artist.allowedArtistIds.includes(item.artistId) || !nonEmpty(item.trackName) || !nonEmpty(item.artistName) || !nonEmpty(item.collectionName)) return null;
+  function validateCatalogTrack(item, artist) {
+    if (!hasExactKeys(item,["trackId","artistId","trackName","artistName","collectionName","previewUrl","artworkUrl100","trackViewUrl"],["primaryGenreName"]) || !isSafeInteger(item.trackId) || !isSafeInteger(item.artistId) || !artist.allowedArtistIds.includes(item.artistId) || !nonEmpty(item.trackName) || !nonEmpty(item.artistName) || !nonEmpty(item.collectionName) || ("primaryGenreName" in item && !nonEmpty(item.primaryGenreName))) return null;
     const previewUrl=validUrl(item.previewUrl,HOSTS.preview), artworkUrl=validUrl(item.artworkUrl100,HOSTS.artwork), trackUrl=validUrl(item.trackViewUrl,HOSTS.track);
     return previewUrl && artworkUrl && trackUrl ? Object.freeze({ trackId:item.trackId, trackName:item.trackName.trim(), artistName:item.artistName.trim(), collectionName:item.collectionName.trim(), genreName:nonEmpty(item.primaryGenreName) ? item.primaryGenreName.trim() : null, previewUrl, artworkUrl, trackUrl }) : null;
   }
-  function validatePayload(payload, artist) {
-    if (!payload || typeof payload !== "object" || !Number.isSafeInteger(payload.resultCount) || payload.resultCount < 0 || !Array.isArray(payload.results) || payload.resultCount !== payload.results.length) return null;
-    const unique = new Map();
-    payload.results.forEach(item => { const track=validateTrack(item,artist); if (track && !unique.has(track.trackId)) unique.set(track.trackId,track); });
-    return [...unique.values()];
+  function validateCatalog(payload) {
+    if (!hasExactKeys(payload,["schemaVersion","generatedAt","source","artists"],[]) || payload.schemaVersion!==SCHEMA_VERSION || !nonEmpty(payload.generatedAt)) return null;
+    const generatedAt=new Date(payload.generatedAt); if (Number.isNaN(generatedAt.valueOf()) || generatedAt.toISOString()!==payload.generatedAt) return null;
+    const sourceKeys=Object.keys(CATALOG_SOURCE);
+    if (!hasExactKeys(payload.source,sourceKeys,[]) || sourceKeys.some(key=>payload.source[key]!==CATALOG_SOURCE[key])) return null;
+    const expectedArtists=Object.values(artists);
+    if (!Array.isArray(payload.artists) || payload.artists.length!==expectedArtists.length) return null;
+    const catalog=new Map(), seenTerms=new Set(), seenIds=new Set();
+    for (let index=0;index<expectedArtists.length;index+=1) {
+      const expected=expectedArtists[index], entry=payload.artists[index];
+      if (!hasExactKeys(entry,["searchTerm","primaryArtistId","allowedArtistIds","tracks"],[]) || entry.searchTerm!==expected.term || entry.primaryArtistId!==expected.primaryArtistId || seenTerms.has(entry.searchTerm) || seenIds.has(entry.primaryArtistId) || !Array.isArray(entry.allowedArtistIds) || entry.allowedArtistIds.length!==expected.allowedArtistIds.length || entry.allowedArtistIds.some((id,idIndex)=>id!==expected.allowedArtistIds[idIndex]) || !Array.isArray(entry.tracks)) return null;
+      seenTerms.add(entry.searchTerm); seenIds.add(entry.primaryArtistId);
+      const unique=new Map();
+      entry.tracks.forEach(item=>{const track=validateCatalogTrack(item,expected);if(track&&!unique.has(track.trackId))unique.set(track.trackId,track);});
+      if (unique.size===0) return null;
+      catalog.set(expected.primaryArtistId,Object.freeze([...unique.values()]));
+    }
+    return catalog;
   }
   function chooseSeed(mood) {
     const shelfKey = mood === "omakase" ? randomItem(shelfKeys) : mood;
@@ -102,7 +118,7 @@
   function renderError() { dom.status.textContent=ERROR_MESSAGE; dom.retry.hidden=false; dom.retry.disabled=false; }
   function renderNoCandidates() { dom.status.textContent=NO_CANDIDATES_MESSAGE; dom.retry.hidden=false; dom.retry.disabled=false; }
   function renderTrack(track) {
-    clearAudio(); currentTrackId=track.trackId; dom.artwork.src=track.artworkUrl; dom.artwork.alt=`${track.trackName}、${track.artistName}のアートワーク`; dom.selection.textContent=`${currentShelf.label}／${currentArtist.label}の棚から`; dom.track.textContent=track.trackName; dom.artist.textContent=track.artistName; dom.album.textContent=track.collectionName; dom.genre.textContent=track.genreName || ""; dom.genreRow.hidden=!track.genreName; dom.preview.src=track.previewUrl; dom.appleLink.href=track.trackUrl; dom.singleNote.hidden=candidates.length !== 1; dom.result.hidden=false; dom.status.textContent="今日の一曲です。"; scheduleResultScroll(track.trackId);
+    clearAudio(); currentTrackId=track.trackId; dom.artwork.src=track.artworkUrl; dom.artwork.alt="アルバムアートワーク"; dom.selection.textContent=`${currentShelf.label}／${currentArtist.label}の棚から`; dom.track.textContent=track.trackName; dom.artist.textContent=track.artistName; dom.album.textContent=track.collectionName; dom.genre.textContent=track.genreName || ""; dom.genreRow.hidden=!track.genreName; dom.preview.src=track.previewUrl; dom.appleLink.href=track.trackUrl; dom.singleNote.hidden=candidates.length !== 1; dom.result.hidden=false; dom.status.textContent="今日の一曲です。"; scheduleResultScroll(track.trackId);
   }
   function nextTrack() {
     if (candidates.length === 0) return null;
@@ -120,11 +136,11 @@
     }));
   }
   function isCurrentRequest(requestGeneration, controller) { return requestGeneration===generation && activeRequest===controller; }
-  async function fetchPayload(apiUrl, requestGeneration) {
+  async function fetchCatalog(requestGeneration) {
     const controller=new AbortController(); let timeoutFired=false; activeRequest=controller;
     const timeout=window.setTimeout(()=>{timeoutFired=true;controller.abort();},REQUEST_TIMEOUT_MS);
     try {
-      const response=await fetch(apiUrl,{signal:controller.signal});
+      const response=await fetch(CATALOG_URL,{signal:controller.signal,cache:"no-store"});
       if (!isCurrentRequest(requestGeneration,controller)) return null;
       if (!response.ok) throw new SelectionError(ERROR_KIND.http);
       try { return await response.json(); } catch (_error) { throw new SelectionError(ERROR_KIND.json); }
@@ -139,24 +155,35 @@
     }
   }
   function waitForRetry(delay, requestGeneration) { return new Promise(resolve=>window.setTimeout(()=>resolve(requestGeneration===generation),delay)); }
+  async function loadCatalog(requestGeneration) {
+    if (catalogCache) return catalogCache;
+    if (catalogPromise) return catalogPromise;
+    const pending=(async()=>{
+      let payload=null, attempt=0;
+      while (attempt<3) {
+        attempt+=1;
+        try { payload=await fetchCatalog(requestGeneration); }
+        catch (error) {
+          if (error instanceof SelectionError && error.kind===ERROR_KIND.net && attempt<3) { if (!await waitForRetry(NET_RETRY_DELAYS_MS[attempt-1],requestGeneration)) return null; continue; }
+          throw error;
+        }
+        break;
+      }
+      if (requestGeneration!==generation || payload===null) return null;
+      const validated=validateCatalog(payload); if (!validated) throw new SelectionError(ERROR_KIND.invalidResponse);
+      catalogCache=validated; return catalogCache;
+    })();
+    catalogPromise=pending;
+    try { return await pending; }
+    finally { if (catalogPromise===pending) catalogPromise=null; }
+  }
   async function search(seed) {
     if (isLoading) return;
     if (activeRequest) activeRequest.abort();
     const requestGeneration=++generation; lastSelection=seed; dom.retry.hidden=true; dom.status.textContent="一曲相談しています…"; setLoading(true); setRerollBusy(true);
     try {
-      const apiUrl=buildApiUrl(seed.artist);
-      let payload=null, attempt=0;
-      while (attempt<3) {
-        attempt+=1;
-        try { payload=await fetchPayload(apiUrl,requestGeneration); }
-        catch (error) {
-          if (error instanceof SelectionError && error.kind===ERROR_KIND.net && attempt<3) { if (!await waitForRetry(NET_RETRY_DELAYS_MS[attempt-1],requestGeneration)) return; continue; }
-          throw error;
-        }
-        break;
-      }
-      if (requestGeneration!==generation || payload===null) return;
-      const nextCandidates=validatePayload(payload,seed.artist); if (nextCandidates===null) throw new SelectionError(ERROR_KIND.invalidResponse); if (nextCandidates.length===0) throw new SelectionError(ERROR_KIND.noCandidates);
+      const catalog=await loadCatalog(requestGeneration); if (requestGeneration!==generation || catalog===null) return;
+      const nextCandidates=catalog.get(seed.artist.primaryArtistId); if (!nextCandidates || nextCandidates.length===0) throw new SelectionError(ERROR_KIND.invalidResponse);
       currentShelf=seed.shelf; currentArtist=seed.artist; candidates=nextCandidates; remainingIds=candidates.map(track=>track.trackId); currentTrackId=null; const track=nextTrack(); if (!track) throw new SelectionError(ERROR_KIND.invalidResponse);
       try { renderTrack(track); } catch (_error) { throw new SelectionError(ERROR_KIND.render); }
     } catch (error) { if (requestGeneration===generation) { if (error instanceof SelectionError && error.kind===ERROR_KIND.noCandidates) renderNoCandidates(); else renderError(); } }
@@ -170,14 +197,14 @@
     try { const track=nextTrack(); if (track) renderTrack(track); }
     finally { setRerollBusy(false); }
   }
-  function clearSelection() { generation+=1; if(activeRequest) activeRequest.abort(); activeRequest=null; setLoading(false); candidates=[]; remainingIds=[]; currentTrackId=null; currentShelf=null; currentArtist=null; lastSelection=null; scrollGeneration+=1; clearAudio(); dom.result.hidden=true; dom.retry.hidden=true; dom.status.textContent=""; setRerollBusy(false); }
-  function reset() { generation+=1; if(activeRequest) activeRequest.abort(); activeRequest=null; setLoading(false); candidates=[]; remainingIds=[]; currentTrackId=null; currentShelf=null; currentArtist=null; lastSelection=null; scrollGeneration+=1; clearAudio(); dom.result.hidden=true; dom.retry.hidden=true; dom.status.textContent=""; setRerollBusy(false); document.querySelectorAll('input[name="mood"]').forEach(input=>{input.checked=false;}); }
+  function clearSelection() { generation+=1; if(activeRequest) activeRequest.abort(); activeRequest=null; catalogPromise=null; setLoading(false); candidates=[]; remainingIds=[]; currentTrackId=null; currentShelf=null; currentArtist=null; lastSelection=null; scrollGeneration+=1; clearAudio(); dom.result.hidden=true; dom.retry.hidden=true; dom.status.textContent=""; setRerollBusy(false); }
+  function reset() { generation+=1; if(activeRequest) activeRequest.abort(); activeRequest=null; catalogPromise=null; setLoading(false); candidates=[]; remainingIds=[]; currentTrackId=null; currentShelf=null; currentArtist=null; lastSelection=null; scrollGeneration+=1; clearAudio(); dom.result.hidden=true; dom.retry.hidden=true; dom.status.textContent=""; setRerollBusy(false); document.querySelectorAll('input[name="mood"]').forEach(input=>{input.checked=false;}); }
   const required=Object.values(dom);
   if (required.some(value=>!value) || !validConfiguration()) { if(dom.status) dom.status.textContent=ERROR_MESSAGE; return; }
   setRerollBusy(false);
   dom.form.addEventListener("submit",event=>{event.preventDefault();startSelected();});
   document.querySelectorAll('input[name="mood"]').forEach(input=>input.addEventListener("change",clearSelection));
-  dom.retry.addEventListener("click",()=>{if(lastSelection) search(lastSelection); else startSelected();});
+  dom.retry.addEventListener("click",()=>{catalogCache=null;catalogPromise=null;if(lastSelection) search(lastSelection); else startSelected();});
   dom.reroll.addEventListener("click",handleReroll);
   dom.reset.addEventListener("click",reset);
 })();
