@@ -5746,3 +5746,23 @@ preview音源とartwork画像は保存せず、検証済みApple URLから従来
 - [ ] 第2スプリントの`docs/home/`導線を承認・実装する。
 
 Cloudflare Workerと既存GASは変更せず、静的カタログ方式の代替経路としても使用しない。ホーム導線は引き続き保留する。
+
+### 67.7 本番切替と公開検証結果（2026-12-03）
+
+#### 確認済み事実
+
+静的音楽カタログ方式への本番切替は、コミット`e804ac09d7e702864ac8b100d08a1dd489be068b`（`feat: use static music catalog`）で実施した。公開URLは[https://naoto-suzuki-335.github.io/shari-neko-line-bot/music-meeting/](https://naoto-suzuki-335.github.io/shari-neko-line-bot/music-meeting/)である。公開カタログは315候補、241,140 bytesで、SHA-256は`935E147A5C7A6E49C56D93E323A2262CDE6AEBCFF8579767322AA0B585081364`である。
+
+ブラウザーの固定取得先はページ相対URL`./data/catalog.json`とし、公開ページでは`/shari-neko-line-bot/music-meeting/data/catalog.json`へ解決される。ブラウザーからApple Search APIへの直接通信は撤去済みであり、Cloudflare Workerは使用していない。WorkerのProduction URLとPreview URLは非公開状態を維持する。試聴音源とartwork画像は保存せず、検証済みApple URLから直接読み込む。Apple公式バッジ、Apple Musicリンクおよび`Preview provided courtesy of iTunes.`の出典表記を維持する。
+
+PC Edgeでは、初期表示、選曲、ジャケット画像、試聴再生、Apple Music導線、再抽選および気分変更が正常に動作し、正式エラー文は表示されなかった。`catalog.json`はページ内で1回だけ取得され、再抽選および気分変更では再取得されなかった。
+
+iPhone Safariでは、表示、選曲、ジャケット画像、試聴再生、Apple Music導線、再抽選および気分変更が正常に動作し、正式エラー文は表示されなかった。
+
+LINE内ブラウザーでは、表示、選曲、ジャケット画像、試聴再生、Apple Music導線、再抽選および気分変更が正常に動作し、正式エラー文は表示されなかった。
+
+以上は2026年12月3日の公開確認結果であり、将来にわたる無障害や恒久的な安定性を保証するものではない。現時点では、ブラウザーが同一Originの検証済み静的JSONを参照する方式を公開採用とする。
+
+#### 今後の運用方針
+
+カタログ更新は、PCでの生成、生成物の検証、差分監査およびコミットを公開ページの通常利用とは分離した工程で行う。公開実機確認完了後も`docs/home/`への導線追加は別承認まで保留する。既存GAS、Cloudflare Workerおよび外部設定を静的カタログの通常取得経路には使用しない。
