@@ -2239,6 +2239,60 @@ function createVideoWorks_() {
         'https://naoto-suzuki-335.github.io/shari-neko-line-bot/assets/images/kotatsu-neko-thumbnail.jpg',
       categoryKeyword: 'しゃりねこ動画：季節のしゃりねこ',
     },
+    'しゃりねこ動画：おみせ｜自動ドア': {
+      title: '自動ドア、開きません。',
+      guideText: '待ってみても、なぜか自動ドアが開きません。',
+      pageUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/videos/automatic-door-neko/',
+      thumbnailUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/assets/images/automatic-door-neko-thumbnail.jpg',
+      categoryKeyword: 'しゃりねこ動画：おみせとおでかけ',
+    },
+    'しゃりねこ動画：季節｜オーナメント': {
+      title: 'オーナメント、落ちました。',
+      guideText: '飾りつけを眺めていたら、オーナメントが落ちました。',
+      pageUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/videos/christmas-decorated-neko/',
+      thumbnailUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/assets/images/christmas-decorated-neko-thumbnail.jpg',
+      categoryKeyword: 'しゃりねこ動画：季節のしゃりねこ',
+    },
+    'しゃりねこ動画：仕事｜PC': {
+      title: '今週も働いたはず。',
+      guideText: 'PCに向かって仕事中です。たぶん。',
+      pageUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/videos/air-working-neko/',
+      thumbnailUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/assets/images/air-working-neko-thumbnail.jpg',
+      categoryKeyword: 'しゃりねこ動画：おしごとと通勤',
+    },
+    'しゃりねこ動画：季節｜サンタ見習い': {
+      title: 'サンタ見習いねこ',
+      guideText: 'プレゼント配達に挑戦します。',
+      pageUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/videos/santa-apprentice-neko/',
+      thumbnailUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/assets/images/santa-apprentice-neko-thumbnail.jpg',
+      categoryKeyword: 'しゃりねこ動画：季節のしゃりねこ',
+    },
+    'しゃりねこ動画：季節｜クリスマス飾りつけ': {
+      title: 'クリスマス飾りつけねこ',
+      guideText: '飾りつけ中、電飾に絡まります。',
+      pageUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/videos/christmas-decorating-neko/',
+      thumbnailUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/assets/images/christmas-decorating-neko-thumbnail.jpg',
+      categoryKeyword: 'しゃりねこ動画：季節のしゃりねこ',
+    },
+    'しゃりねこ動画：仕事｜ケーキ職人': {
+      title: 'ケーキ職人ねこ',
+      guideText: 'クリスマスケーキを仕上げます。',
+      pageUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/videos/cake-shop-neko/',
+      thumbnailUrl:
+        'https://naoto-suzuki-335.github.io/shari-neko-line-bot/assets/images/cake-shop-neko-thumbnail.jpg',
+      categoryKeyword: 'しゃりねこ動画：おしごとと通勤',
+    },
   };
 }
 
@@ -2866,9 +2920,6 @@ function getWeeklyVideoBroadcastCandidateKeywords_(
 
   if (scheduleType === 'SUNDAY_NEW') {
     candidateKeywords = [
-      'しゃりねこ動画：仕事｜寿司屋',
-      'しゃりねこ動画：仕事｜寿司職人',
-      'しゃりねこ動画：仕事｜蕎麦職人',
       'しゃりねこ動画：仕事｜終電',
       'しゃりねこ動画：仕事｜書道家',
       'しゃりねこ動画：仕事｜紅葉警備員',
@@ -2890,6 +2941,9 @@ function getWeeklyVideoBroadcastCandidateKeywords_(
       'しゃりねこ動画：季節｜雪だるま',
       'しゃりねこ動画：季節｜おでん',
       'しゃりねこ動画：季節｜こたつみかん',
+      'しゃりねこ動画：おみせ｜自動ドア',
+      'しゃりねこ動画：季節｜オーナメント',
+      'しゃりねこ動画：仕事｜PC',
     ];
   } else if (scheduleType === 'WEDNESDAY_RANDOM') {
     candidateKeywords = Object.keys(videoWorks);
@@ -2989,13 +3043,27 @@ function getSeasonalVideoBroadcastCandidateKeywords_(month) {
   }
 
   if (month === 12 || month === 1 || month === 2) {
-    return [
+    const winterCandidates = [
       'しゃりねこ動画：一日｜カフェ',
       'しゃりねこ動画：一日｜食パン',
       'しゃりねこ動画：一日｜ふみふみ',
       'しゃりねこ動画：おみせ｜お茶',
       'しゃりねこ動画：季節｜焼き芋',
+      'しゃりねこ動画：季節｜雪だるま',
+      'しゃりねこ動画：季節｜おでん',
+      'しゃりねこ動画：季節｜こたつみかん',
     ];
+
+    if (month === 12) {
+      return winterCandidates.concat([
+        'しゃりねこ動画：季節｜サンタ見習い',
+        'しゃりねこ動画：季節｜クリスマス飾りつけ',
+        'しゃりねこ動画：仕事｜ケーキ職人',
+        'しゃりねこ動画：季節｜オーナメント',
+      ]);
+    }
+
+    return winterCandidates;
   }
 
   return [];
