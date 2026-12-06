@@ -22,7 +22,10 @@
           お使いのブラウザーでは動画を再生できません。
         </video>
       </div>
-      <button class="primary-button" type="button" data-open>展望台をのぞく</button>
+      <div class="entry-actions">
+        <button class="primary-button" type="button" data-open>展望台をのぞく</button>
+        <button class="secondary-button" type="button" data-trip>おまかせ宇宙旅行</button>
+      </div>
       <noscript>展望台を見るにはJavaScriptを有効にしてください。</noscript>
     </section>
 
@@ -33,6 +36,7 @@
       </header>
 
       <article class="photo-card" aria-live="polite">
+        <p class="trip-notice" data-trip-notice hidden>新航路は調査中です。きょうは、しゃりねこが知っている場所へ。</p>
         <div class="photo-stage">
           <img class="photo" data-photo src="./assets/images/as08-14-2383.jpg" alt="" tabindex="-1">
         </div>
@@ -68,7 +72,7 @@
       </section>
 
       <p class="usage-note">
-        写真はNASA Image and Video Libraryから取得し、表示用に縮小しています。
+        写真はNASA Image and Video Libraryから取得しています。
         利用条件は<a data-usage target="_blank" rel="noopener noreferrer">NASA Images and Media Usage Guidelines</a>をご確認ください。
       </p>
     </section>

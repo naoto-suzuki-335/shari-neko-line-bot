@@ -1,0 +1,106 @@
+name: Publish Pages with the observatory daily route
+
+on:
+  push:
+    branches: [main, observatory-nasa-check]
+  schedule:
+    - cron: '43 15 * * *'
+  workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Build and verify the complete site without publishing Pages
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ (github.ref == 'refs/heads/observatory-nasa-check' || (github.event_name == 'workflow_dispatch' && inputs.validate_only)) && 'observatory-nasa-validation' || 'github-pages' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/observatory-nasa-check') ||
+      (github.event_name == 'workflow_dispatch' && inputs.validate_only) ||
+      (vars.OBSERVATORY_PAGES_ENABLED == 'true' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs
+            scripts
+      - name: Stage the existing site
+        run: cp -a docs _site
+      - name: Prepare the daily route
+        run: |
+          if ! python3 scripts/prepare-observatory-trip.py _site/observatory; then
+            echo "::warning::Daily route unavailable. The observatory will use its existing catalog."
+          fi
+      - name: Verify the complete site
+        if: github.ref == 'refs/heads/observatory-nasa-check' || inputs.validate_only == true
+        run: |
+          python3 - docs _site <<'PYTHON'
+          from datetime import datetime, timedelta, timezone
+          import filecmp
+          import json
+          from pathlib import Path
+          import sys
+
+          source = Path(sys.argv[1])
+          site = Path(sys.argv[2])
+          output = site / "observatory"
+          route = json.loads((output / "daily-trip.json").read_text(encoding="utf-8"))
+          jst = timezone(timedelta(hours=9))
+          if route["date"] != datetime.now(jst).date().isoformat():
+              raise SystemExit("Route date does not match today in Japan")
+
+          expected = {"saturn": "PIA08206", "mars": "PIA16032"}
+          image_info = route["image"]
+          if image_info["id"] != expected[route["destination"]]:
+              raise SystemExit("Unexpected route image ID")
+          image = image_info["image"]
+          if image != f"./daily-images/{image_info['id']}.jpg":
+              raise SystemExit("Unexpected route image path")
+
+          jpg = (output / image).read_bytes()
+          if not jpg.startswith(b"\xff\xd8\xff") or not jpg.endswith(b"\xff\xd9"):
+              raise SystemExit("Route image is not a complete JPEG")
+          source_files = {path.relative_to(source) for path in source.rglob("*") if path.is_file()}
+          site_files = {path.relative_to(site) for path in site.rglob("*") if path.is_file()}
+          daily_files = {Path("observatory/daily-trip.json"), Path("observatory") / image}
+          if source_files & daily_files or site_files != source_files | daily_files:
+              raise SystemExit("Staged site does not contain exactly the source files and today's route")
+          for path in sorted(source_files):
+              if not filecmp.cmp(source / path, site / path, shallow=False):
+                  raise SystemExit(f"Staged file differs from source: {path}")
+          required = ("index.html", "home/index.html", "observatory/index.html", "observatory/observatory.js")
+          for path in map(Path, required):
+              if path not in source_files or (site / path).stat().st_size == 0:
+                  raise SystemExit(f"Required page or script is missing or empty: {path}")
+          print(f"Verified {len(source_files)} site files and {len(daily_files)} daily route files")
+          print(f"Validated {route['date']} JST: {route['destination']}, {image_info['id']}, {len(jpg)} bytes")
+          PYTHON
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: >-
+      vars.OBSERVATORY_PAGES_ENABLED == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_dispatch' || !inputs.validate_only)
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
