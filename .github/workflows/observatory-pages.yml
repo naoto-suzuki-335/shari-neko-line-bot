@@ -1,0 +1,99 @@
+name: Publish Pages with the observatory daily route
+
+on:
+  push:
+    branches: [main, observatory-nasa-check]
+  schedule:
+    - cron: '43 15 * * *'
+  workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Verify NASA data without publishing Pages
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ (github.ref == 'refs/heads/observatory-nasa-check' || (github.event_name == 'workflow_dispatch' && inputs.validate_only)) && 'observatory-nasa-validation' || 'github-pages' }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/observatory-nasa-check') ||
+      (github.event_name == 'workflow_dispatch' && inputs.validate_only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Fetch and check the daily route
+        run: |
+          output=$(mktemp -d)
+          python3 scripts/prepare-observatory-trip.py "$output"
+          python3 - "$output" <<'PYTHON'
+          from datetime import datetime, timedelta, timezone
+          import json
+          from pathlib import Path
+          import sys
+
+          output = Path(sys.argv[1])
+          route = json.loads((output / "daily-trip.json").read_text(encoding="utf-8"))
+          jst = timezone(timedelta(hours=9))
+          if route["date"] != datetime.now(jst).date().isoformat():
+              raise SystemExit("Route date does not match today in Japan")
+
+          expected = {"saturn": "PIA08206", "mars": "PIA16032"}
+          image_info = route["image"]
+          if image_info["id"] != expected[route["destination"]]:
+              raise SystemExit("Unexpected route image ID")
+          image = image_info["image"]
+          if image != f"./daily-images/{image_info['id']}.jpg":
+              raise SystemExit("Unexpected route image path")
+
+          jpg = (output / image).read_bytes()
+          if not jpg.startswith(b"\xff\xd8\xff") or not jpg.endswith(b"\xff\xd9"):
+              raise SystemExit("Route image is not a complete JPEG")
+          print(f"Validated {route['date']} JST: {route['destination']}, {image_info['id']}, {len(jpg)} bytes")
+          PYTHON
+
+  build:
+    if: >-
+      vars.OBSERVATORY_PAGES_ENABLED == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_dispatch' || !inputs.validate_only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs
+            scripts
+      - name: Stage the existing site
+        run: cp -a docs _site
+      - name: Prepare the daily route
+        run: |
+          if ! python3 scripts/prepare-observatory-trip.py _site/observatory; then
+            echo "::warning::Daily route unavailable. The observatory will use its existing catalog."
+          fi
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
