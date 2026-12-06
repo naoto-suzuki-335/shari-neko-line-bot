@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="月、地球、火星、木星、土星のNASA画像をめぐる、しゃりねこ宇宙展望台です。">
+  <title>しゃりねこ宇宙展望台</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./catalog.js" defer></script>
+  <script src="./observatory.js" defer></script>
+</head>
+<body>
+  <main class="page">
+    <section class="entry" data-entry aria-labelledby="page-title">
+      <header>
+        <h1 id="page-title">しゃりねこ宇宙展望台</h1>
+        <p class="entry-copy">縁側から、月の向こうをのぞきに。</p>
+      </header>
+      <div class="video-frame">
+        <video class="entry-video" data-entry-video autoplay muted loop playsinline preload="auto">
+          <source src="../assets/videos/sharineko-space-observatory-intro.mp4" type="video/mp4">
+          お使いのブラウザーでは動画を再生できません。
+        </video>
+      </div>
+      <button class="primary-button" type="button" data-open>展望台をのぞく</button>
+      <noscript>展望台を見るにはJavaScriptを有効にしてください。</noscript>
+    </section>
+
+    <section class="viewer" data-viewer hidden tabindex="-1" aria-labelledby="viewer-title">
+      <header class="viewer-header">
+        <h1 class="viewer-title" id="viewer-title">しゃりねこ宇宙展望台</h1>
+        <button class="secondary-button" type="button" data-return>縁側に戻る</button>
+      </header>
+
+      <article class="photo-card" aria-live="polite">
+        <div class="photo-stage">
+          <img class="photo" data-photo src="./assets/images/as08-14-2383.jpg" alt="" tabindex="-1">
+        </div>
+        <div class="photo-details">
+          <div class="photo-heading-row">
+            <div>
+              <p class="photo-kicker" data-destination-name></p>
+              <h2 class="photo-title" data-photo-title></h2>
+            </div>
+            <p class="photo-count" data-photo-count></p>
+          </div>
+          <p class="photo-note" data-photo-note></p>
+          <div class="photo-meta">
+            <p class="photo-date" data-photo-date></p>
+            <p data-photo-publication-date></p>
+            <p data-photo-observation></p>
+            <p class="photo-credit">クレジット：<span data-photo-credit></span></p>
+            <p data-photo-processing></p>
+            <p data-photo-rights></p>
+            <p data-photo-modification></p>
+            <p>出典：<a data-photo-source target="_blank" rel="noopener noreferrer"></a></p>
+            <p>利用条件：<a data-photo-terms target="_blank" rel="noopener noreferrer"></a></p>
+          </div>
+          <div class="viewer-actions">
+            <button class="primary-button" type="button" data-next>もう一枚のぞく</button>
+          </div>
+        </div>
+      </article>
+
+      <section class="destination-panel" aria-labelledby="destination-title">
+        <h2 class="destination-title" id="destination-title">行き先を選ぶ</h2>
+        <div class="destinations" data-destinations></div>
+      </section>
+
+      <p class="usage-note">
+        写真はNASA Image and Video Libraryから取得し、表示用に縮小しています。
+        利用条件は<a data-usage target="_blank" rel="noopener noreferrer">NASA Images and Media Usage Guidelines</a>をご確認ください。
+      </p>
+    </section>
+  </main>
+</body>
+</html>
