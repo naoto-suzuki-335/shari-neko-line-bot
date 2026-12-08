@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5eedf">
+  <title>しゃりねこ、箱にはいります。</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./game.js" defer></script>
+</head>
+<body>
+  <main class="game">
+    <header class="heading">
+      <img src="../hide-and-seek/assets/001.png" width="72" height="72" alt="">
+      <h1>しゃりねこ、<br>箱にはいります。</h1>
+    </header>
+    <section class="intro" data-intro aria-label="ゲームの入口">
+      <video data-intro-video src="./karabako.mp4" width="910" height="512"
+             muted playsinline loop disablepictureinpicture preload="auto" aria-label="空箱？ 入ります。"></video>
+      <button class="intro-start" type="button" data-start>はじめる</button>
+    </section>
+    <div data-game hidden>
+      <p class="how" id="how" tabindex="-1">縦・横にいるねこを３匹以上なぞって、箱へ。１マスずつ選んでも遊べます。</p>
+      <div class="stage-picker" role="group" aria-label="盤面を選ぶ">
+        <button type="button" data-stage aria-pressed="true">練習</button>
+        <button type="button" data-stage aria-pressed="false">座布団の迷路</button>
+        <button type="button" data-stage aria-pressed="false">上級</button>
+        <button type="button" data-stage aria-pressed="false">最終問題</button>
+      </div>
+      <div class="game-layout">
+        <section aria-label="ねこを選ぶ">
+          <div class="board" data-board aria-label="６×６の盤面" aria-describedby="how"></div>
+          <div class="board-actions">
+            <button class="primary" data-send type="button" disabled>箱に入れる</button>
+            <button data-clear type="button" disabled>選び直す</button>
+          </div>
+        </section>
+        <section class="packing" aria-label="箱と進み具合">
+          <div class="box" data-box aria-hidden="true">
+            <div class="box-back"></div>
+            <img class="box-cat" data-box-cat src="../hide-and-seek/assets/001.png" alt="">
+            <div class="box-front"><img src="../hide-and-seek/assets/001.png" alt=""></div>
+            <div class="box-lid"></div>
+          </div>
+          <div class="progress">
+            <strong data-count>０匹</strong>
+            <span data-moves></span>
+          </div>
+          <p class="status" data-status role="status"></p>
+          <button class="restart" data-restart type="button">はじめから</button>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
