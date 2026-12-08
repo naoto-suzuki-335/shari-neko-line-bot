@@ -39,6 +39,7 @@ const clear = document.querySelector("[data-clear]");
 const restart = document.querySelector("[data-restart]");
 const box = document.querySelector("[data-box]");
 const packing = box.closest(".packing");
+const gameLayout = packing.parentElement;
 const boxCat = document.querySelector("[data-box-cat]");
 const count = document.querySelector("[data-count]");
 const moves = document.querySelector("[data-moves]");
@@ -84,6 +85,9 @@ function render() {
 }
 
 function reset() {
+  if (gameLayout.firstElementChild === packing) {
+    gameLayout.append(packing);
+  }
   round = (round || 0) + 1;
   tiles = stage.tiles.slice();
   path = [];
@@ -181,6 +185,9 @@ async function pack() {
   settle();
   if (packed === stage.target) {
     phase = "done";
+    if (narrowScreen.matches) {
+      gameLayout.prepend(packing);
+    }
     box.classList.add("is-closed");
     status.textContent = "全員、入りました。";
     render();
@@ -191,15 +198,8 @@ async function pack() {
       boxCat.src = catImage("008");
       box.classList.add("is-peeking");
       status.textContent = "ここで寝ます。";
-      if (narrowScreen.matches) {
-        const viewport = window.visualViewport;
-        const visibleBottom = viewport
-          ? viewport.offsetTop + viewport.height
-          : window.innerHeight;
-        const hiddenHeight = packing.getBoundingClientRect().bottom - visibleBottom;
-        if (hiddenHeight > 0) {
-          window.scrollBy({ top: Math.ceil(hiddenHeight), behavior: reducedMotion.matches ? "instant" : "smooth" });
-        }
+      if (gameLayout.firstElementChild === packing) {
+        packing.scrollIntoView({ block: "nearest" });
       }
     }, pause);
     return;
