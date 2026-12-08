@@ -120,11 +120,19 @@
   function renderTrack(track) {
     clearAudio(); currentTrackId=track.trackId; dom.artwork.src=track.artworkUrl; dom.artwork.alt="アルバムアートワーク"; dom.selection.textContent=`${currentShelf.label}／${currentArtist.label}の棚から`; dom.track.textContent=track.trackName; dom.artist.textContent=track.artistName; dom.album.textContent=track.collectionName; dom.genre.textContent=track.genreName || ""; dom.genreRow.hidden=!track.genreName; dom.preview.src=track.previewUrl; dom.appleLink.href=track.trackUrl; dom.singleNote.hidden=candidates.length !== 1; dom.result.hidden=false; dom.status.textContent="今日の一曲です。"; scheduleResultScroll(track.trackId);
   }
-  function nextTrack() {
+  function nextTrack(initialArtist) {
     if (candidates.length === 0) return null;
-    if (candidates.length === 1) return candidates[0];
-    if (remainingIds.length === 0) remainingIds=candidates.map(track=>track.trackId).filter(id=>id!==currentTrackId);
-    const id=randomItem(remainingIds); remainingIds=remainingIds.filter(value=>value!==id); return candidates.find(track=>track.trackId===id) || null;
+    if (remainingIds.length === 0) {
+      remainingIds = candidates.map(({ track }) => track.trackId).filter(id => id !== currentTrackId);
+      if (remainingIds.length === 0) remainingIds = [currentTrackId];
+    }
+    const available = candidates.filter(({ track }) => remainingIds.includes(track.trackId));
+    const artist = initialArtist ?? randomItem([...new Set(available.map(entry => entry.artist))]);
+    const selection = randomItem(available.filter(entry => entry.artist === artist));
+    if (!selection) return null;
+    currentArtist = selection.artist;
+    remainingIds = remainingIds.filter(id => id !== selection.track.trackId);
+    return selection.track;
   }
   function scheduleResultScroll(trackId) {
     const token=++scrollGeneration;
@@ -183,8 +191,15 @@
     const requestGeneration=++generation; lastSelection=seed; dom.retry.hidden=true; dom.status.textContent="一曲相談しています…"; setLoading(true); setRerollBusy(true);
     try {
       const catalog=await loadCatalog(requestGeneration); if (requestGeneration!==generation || catalog===null) return;
-      const nextCandidates=catalog.get(seed.artist.primaryArtistId); if (!nextCandidates || nextCandidates.length===0) throw new SelectionError(ERROR_KIND.invalidResponse);
-      currentShelf=seed.shelf; currentArtist=seed.artist; candidates=nextCandidates; remainingIds=candidates.map(track=>track.trackId); currentTrackId=null; const track=nextTrack(); if (!track) throw new SelectionError(ERROR_KIND.invalidResponse);
+      currentShelf = seed.shelf;
+      candidates = currentShelf.artistKeys.flatMap(key => {
+        const artist = artists[key];
+        return catalog.get(artist.primaryArtistId).map(track => ({ artist, track }));
+      });
+      remainingIds = candidates.map(({ track }) => track.trackId);
+      currentTrackId = null;
+      const track = nextTrack(seed.artist);
+      if (!track) throw new SelectionError(ERROR_KIND.invalidResponse);
       try { renderTrack(track); } catch (_error) { throw new SelectionError(ERROR_KIND.render); }
     } catch (error) { if (requestGeneration===generation) { if (error instanceof SelectionError && error.kind===ERROR_KIND.noCandidates) renderNoCandidates(); else renderError(); } }
     finally { if (requestGeneration===generation) { activeRequest=null; setLoading(false); setRerollBusy(false); } }

@@ -23,7 +23,7 @@ function harness() {
     clearCatalogCache:()=>{catalogCache=null;catalogPromise=null;},
     setDrawState:value=>{candidates=value.candidates;remainingIds=value.remainingIds;currentTrackId=value.currentTrackId;},
     setCurrentTrackId:value=>{currentTrackId=value;},
-    getDrawState:()=>({remainingIds:[...remainingIds],currentTrackId})
+    getDrawState:()=>({remainingIds:[...remainingIds],currentTrackId,currentArtistLabel:currentArtist?.label ?? null})
   });
   return;
 ${marker}`;
@@ -259,20 +259,28 @@ test("気分変更と再抽選はカタログを破棄せずfetchしない", () 
   assert.match(originalSource, /dom\.retry\.addEventListener\("click",\(\)=>\{catalogCache=null;catalogPromise=null;/);
 });
 
-test("一巡まで重複せず、一巡後は直前曲を除外し、1候補を許可する", () => {
+test("棚全体を一巡して同じアーティストの別曲と別アーティストを選ぶ", () => {
   const h = harness();
-  const values = [{ trackId: 1 }, { trackId: 2 }, { trackId: 3 }];
+  const artistA = { label: "Artist A" };
+  const artistB = { label: "Artist B" };
+  const values = [
+    { artist: artistA, track: { trackId: 1 } },
+    { artist: artistA, track: { trackId: 2 } },
+    { artist: artistB, track: { trackId: 3 } }
+  ];
   h.hooks.setDrawState({ candidates: values, remainingIds: [1, 2, 3], currentTrackId: null });
   const firstRound = [];
   for (let index=0;index<3;index+=1) {
-    const id=h.hooks.nextTrack().trackId;
-    firstRound.push(id);
-    h.hooks.setCurrentTrackId(id);
+    const track=h.hooks.nextTrack();
+    firstRound.push({ trackId:track.trackId, artistLabel:h.hooks.getDrawState().currentArtistLabel });
+    h.hooks.setCurrentTrackId(track.trackId);
   }
-  assert.equal(new Set(firstRound).size, 3);
+  assert.equal(new Set(firstRound.map(entry=>entry.trackId)).size, 3);
+  assert.deepEqual(firstRound.filter(entry=>entry.artistLabel==="Artist A").map(entry=>entry.trackId).sort(), [1, 2]);
+  assert.equal(firstRound.some(entry=>entry.artistLabel==="Artist B" && entry.trackId===3), true);
   const afterRound=h.hooks.nextTrack().trackId;
-  assert.notEqual(afterRound, firstRound.at(-1));
-  h.hooks.setDrawState({ candidates: [{ trackId: 9 }], remainingIds: [9], currentTrackId: 9 });
+  assert.notEqual(afterRound, firstRound.at(-1).trackId);
+  h.hooks.setDrawState({ candidates: [{ artist:artistA, track:{ trackId:9 } }], remainingIds: [9], currentTrackId: 9 });
   assert.equal(h.hooks.nextTrack().trackId, 9);
 });
 
