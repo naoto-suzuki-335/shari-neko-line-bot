@@ -38,11 +38,13 @@ const send = document.querySelector("[data-send]");
 const clear = document.querySelector("[data-clear]");
 const restart = document.querySelector("[data-restart]");
 const box = document.querySelector("[data-box]");
+const packing = box.closest(".packing");
 const boxCat = document.querySelector("[data-box-cat]");
 const count = document.querySelector("[data-count]");
 const moves = document.querySelector("[data-moves]");
 const status = document.querySelector("[data-status]");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const narrowScreen = window.matchMedia("(max-width: 580px)");
 
 let stage = stages[0];
 let tiles, path, packed, turns, phase, round, drag;
@@ -189,6 +191,16 @@ async function pack() {
       boxCat.src = catImage("008");
       box.classList.add("is-peeking");
       status.textContent = "ここで寝ます。";
+      if (narrowScreen.matches) {
+        const viewport = window.visualViewport;
+        const visibleBottom = viewport
+          ? viewport.offsetTop + viewport.height
+          : window.innerHeight;
+        const hiddenHeight = packing.getBoundingClientRect().bottom - visibleBottom;
+        if (hiddenHeight > 0) {
+          window.scrollBy({ top: Math.ceil(hiddenHeight), behavior: reducedMotion.matches ? "instant" : "smooth" });
+        }
+      }
     }, pause);
     return;
   }
