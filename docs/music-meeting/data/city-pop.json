@@ -75,5 +75,38 @@
     "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/b5/41/ae/b541aecb-f51b-8760-a739-3b4cbcac18b8/20UM1IM10905.rgb.jpg/100x100bb.jpg",
     "trackViewUrl": "https://music.apple.com/jp/album/%E6%98%A5%E6%B3%A5%E6%A3%92/1545098070?i=1545098596&uo=4",
     "primaryGenreName": "ロック"
+  },
+  {
+    "trackId": 1538790137,
+    "artistId": 74493141,
+    "trackName": "ノスタルジア・オブ・アイランド",
+    "artistName": "山下達郎",
+    "collectionName": "PACIFIC",
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1a/3b/f0/1a3bf06b-d160-b542-f256-63941f5efde3/mzaf_7412717591784975497.plus.aac.p.m4a",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/71/26/d8/7126d88b-7cf5-5ba5-7043-f1d26a8dd87f/jacket_MHXX00766B00Z_550.jpg/100x100bb.jpg",
+    "trackViewUrl": "https://music.apple.com/jp/album/%E3%83%8E%E3%82%B9%E3%82%BF%E3%83%AB%E3%82%B8%E3%82%A2-%E3%82%AA%E3%83%96-%E3%82%A2%E3%82%A4%E3%83%A9%E3%83%B3%E3%83%89/1538790131?i=1538790137&uo=4",
+    "primaryGenreName": "ポップ"
+  },
+  {
+    "trackId": 1535985657,
+    "artistId": 416984861,
+    "trackName": "I CAN GIVE YOU MY LOVE",
+    "artistName": "角松敏生",
+    "collectionName": "EARPLAY 〜REBIRTH 2〜",
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9e/de/99/9ede996d-749b-a9d1-52ee-2974d3c2cd0b/mzaf_15438235289848418732.plus.aac.p.m4a",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/8f/fb/78/8ffb782c-e2e4-3931-024f-c2fbcdbdea30/jacket_BVCL01065B00Z_550.jpg/100x100bb.jpg",
+    "trackViewUrl": "https://music.apple.com/jp/album/i-can-give-you-my-love/1535985656?i=1535985657&uo=4",
+    "primaryGenreName": "J-Pop"
+  },
+  {
+    "trackId": 1651183709,
+    "artistId": 91160335,
+    "trackName": "カナタハルカ",
+    "artistName": "RADWIMPS",
+    "collectionName": "すずめの戸締まり",
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bd/98/dc/bd98dc99-0d4b-c5ef-85c9-f211967e0d1f/mzaf_3900949024510475180.plus.aac.p.m4a",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/59/22/46/592246c1-90e9-ce5a-4afa-67f19248268a/22UM1IM15510.rgb.jpg/100x100bb.jpg",
+    "trackViewUrl": "https://music.apple.com/jp/album/%E3%82%AB%E3%83%8A%E3%82%BF%E3%83%8F%E3%83%AB%E3%82%AB/1651183497?i=1651183709&uo=4",
+    "primaryGenreName": "ロック"
   }
 ]
