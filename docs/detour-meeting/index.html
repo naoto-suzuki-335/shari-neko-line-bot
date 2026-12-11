@@ -57,10 +57,8 @@
       inset: 0;
       width: 100%;
       height: 100%;
-      opacity: 0;
       pointer-events: none;
     }
-    .intro-video.is-playing { opacity: 1; }
     .panel {
       padding: clamp(18px, 5vw, 28px);
       border: 1px solid var(--border);
@@ -167,9 +165,9 @@
       <p class="intro">今日の寄り道先を、しゃりねこと相談します。</p>
       <div class="intro-media" aria-hidden="true">
         <img src="./assets/sharineko-detour-intro.jpg" width="640" height="360" alt="">
-        <video id="detour-intro-video" class="intro-video" muted playsinline preload="none">
-          <source src="./assets/sharineko-detour-intro.mp4" type="video/mp4">
-        </video>
+        <video id="detour-intro-video" class="intro-video"
+          poster="./assets/sharineko-detour-intro.jpg" data-src="./assets/sharineko-detour-intro.mp4"
+          autoplay muted loop playsinline preload="auto" hidden></video>
       </div>
     </header>
 
@@ -247,16 +245,11 @@
   <script>
     if (window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
       const introVideo = document.getElementById("detour-intro-video");
-      const showStill = () => introVideo.classList.remove("is-playing");
-      introVideo.addEventListener("timeupdate", () => {
-        if (introVideo.currentTime > 0 && !introVideo.paused && !introVideo.ended) {
-          introVideo.classList.add("is-playing");
-        }
-      });
-      for (const eventName of ["pause", "waiting", "ended", "error"]) {
-        introVideo.addEventListener(eventName, showStill);
-      }
-      introVideo.play().catch(showStill);
+      introVideo.addEventListener("error", () => {
+        introVideo.hidden = true;
+      }, { once: true });
+      introVideo.hidden = false;
+      introVideo.src = introVideo.dataset.src;
     }
   </script>
   <script src="./detour-meeting.js?v=17" defer></script>
