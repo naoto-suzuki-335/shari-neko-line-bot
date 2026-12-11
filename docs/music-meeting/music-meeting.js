@@ -5,6 +5,7 @@
   window.__sharinekoMusicMeetingInitialized = true;
 
   const CATALOG_URL = "./data/catalog.json";
+  const CITY_POP_CATALOG_URL = "./data/city-pop.json";
   const SCHEMA_VERSION = 1;
   const CATALOG_SOURCE = Object.freeze({ endpoint:"https://itunes.apple.com/search", country:"jp", media:"music", entity:"song", attribute:"artistTerm", explicit:"No", limit:"25" });
   const REQUEST_TIMEOUT_MS = 15000;
@@ -39,11 +40,12 @@
     immerse:Object.freeze({ label:"音楽に浸りたい", artistKeys:Object.freeze(["chickCorea","johnColtrane","jeffBeck"]) })
   });
   const shelfKeys = Object.freeze(Object.keys(shelves));
+  const cityPopShelf = Object.freeze({ label:"エモいシティポップ" });
   const dom = {
     form:document.getElementById("music-form"), start:document.getElementById("music-start"), status:document.getElementById("music-status"), retry:document.getElementById("music-retry"), result:document.getElementById("music-result"), artwork:document.getElementById("music-artwork"), selection:document.getElementById("music-selection"), track:document.getElementById("music-track"), artist:document.getElementById("music-artist"), album:document.getElementById("music-album"), genreRow:document.getElementById("music-genre-row"), genre:document.getElementById("music-genre"), preview:document.getElementById("music-preview"), appleLink:document.getElementById("music-apple-link"), singleNote:document.getElementById("music-single-note"), reroll:document.getElementById("music-reroll"), reset:document.getElementById("music-reset")
   };
   let activeRequest = null;
-  let catalogCache = null;
+  const catalogCache = new Map();
   let catalogPromise = null;
   let generation = 0;
   let isLoading = false;
@@ -101,7 +103,23 @@
     }
     return catalog;
   }
+  function validateCityPopCatalog(payload) {
+    if (!Array.isArray(payload) || payload.length === 0) return null;
+    const artistsSeen = new Set();
+    const tracksSeen = new Set();
+    const entries = [];
+    for (const item of payload) {
+      if (!isSafeInteger(item?.artistId) || artistsSeen.has(item.artistId)) return null;
+      const track = validateCatalogTrack(item, { allowedArtistIds: [item.artistId] });
+      if (!track || tracksSeen.has(track.trackId) || !new URL(track.trackUrl).pathname.startsWith("/jp/")) return null;
+      artistsSeen.add(item.artistId);
+      tracksSeen.add(track.trackId);
+      entries.push({ artist: { label: track.artistName }, track });
+    }
+    return entries;
+  }
   function chooseSeed(mood) {
+    if (mood === "city-pop") return { shelf: cityPopShelf };
     const shelfKey = mood === "omakase" ? randomItem(shelfKeys) : mood;
     const shelf = shelves[shelfKey];
     if (!shelf) return null;
@@ -118,7 +136,7 @@
   function renderError() { dom.status.textContent=ERROR_MESSAGE; dom.retry.hidden=false; dom.retry.disabled=false; }
   function renderNoCandidates() { dom.status.textContent=NO_CANDIDATES_MESSAGE; dom.retry.hidden=false; dom.retry.disabled=false; }
   function renderTrack(track) {
-    clearAudio(); currentTrackId=track.trackId; dom.artwork.src=track.artworkUrl; dom.artwork.alt="アルバムアートワーク"; dom.selection.textContent=`${currentShelf.label}／${currentArtist.label}の棚から`; dom.track.textContent=track.trackName; dom.artist.textContent=track.artistName; dom.album.textContent=track.collectionName; dom.genre.textContent=track.genreName || ""; dom.genreRow.hidden=!track.genreName; dom.preview.src=track.previewUrl; dom.appleLink.href=track.trackUrl; dom.singleNote.hidden=candidates.length !== 1; dom.result.hidden=false; dom.status.textContent="今日の一曲です。"; scheduleResultScroll(track.trackId);
+    clearAudio(); currentTrackId=track.trackId; dom.artwork.src=track.artworkUrl; dom.artwork.alt="アルバムアートワーク"; dom.selection.textContent=currentShelf === cityPopShelf ? `${currentShelf.label}の棚から` : `${currentShelf.label}／${currentArtist.label}の棚から`; dom.track.textContent=track.trackName; dom.artist.textContent=track.artistName; dom.album.textContent=track.collectionName; dom.genre.textContent=track.genreName || ""; dom.genreRow.hidden=!track.genreName; dom.preview.src=track.previewUrl; dom.appleLink.href=track.trackUrl; dom.singleNote.hidden=candidates.length !== 1; dom.result.hidden=false; dom.status.textContent="今日の一曲です。"; scheduleResultScroll(track.trackId);
   }
   function nextTrack(initialArtist) {
     if (candidates.length === 0) return null;
@@ -144,11 +162,11 @@
     }));
   }
   function isCurrentRequest(requestGeneration, controller) { return requestGeneration===generation && activeRequest===controller; }
-  async function fetchCatalog(requestGeneration) {
+  async function fetchCatalog(requestGeneration, catalogUrl) {
     const controller=new AbortController(); let timeoutFired=false; activeRequest=controller;
     const timeout=window.setTimeout(()=>{timeoutFired=true;controller.abort();},REQUEST_TIMEOUT_MS);
     try {
-      const response=await fetch(CATALOG_URL,{signal:controller.signal,cache:"no-store"});
+      const response=await fetch(catalogUrl,{signal:controller.signal,cache:"no-store"});
       if (!isCurrentRequest(requestGeneration,controller)) return null;
       if (!response.ok) throw new SelectionError(ERROR_KIND.http);
       try { return await response.json(); } catch (_error) { throw new SelectionError(ERROR_KIND.json); }
@@ -163,14 +181,14 @@
     }
   }
   function waitForRetry(delay, requestGeneration) { return new Promise(resolve=>window.setTimeout(()=>resolve(requestGeneration===generation),delay)); }
-  async function loadCatalog(requestGeneration) {
-    if (catalogCache) return catalogCache;
+  async function loadCatalog(requestGeneration, catalogUrl = CATALOG_URL) {
+    if (catalogCache.has(catalogUrl)) return catalogCache.get(catalogUrl);
     if (catalogPromise) return catalogPromise;
     const pending=(async()=>{
       let payload=null, attempt=0;
       while (attempt<3) {
         attempt+=1;
-        try { payload=await fetchCatalog(requestGeneration); }
+        try { payload=await fetchCatalog(requestGeneration,catalogUrl); }
         catch (error) {
           if (error instanceof SelectionError && error.kind===ERROR_KIND.net && attempt<3) { if (!await waitForRetry(NET_RETRY_DELAYS_MS[attempt-1],requestGeneration)) return null; continue; }
           throw error;
@@ -178,8 +196,10 @@
         break;
       }
       if (requestGeneration!==generation || payload===null) return null;
-      const validated=validateCatalog(payload); if (!validated) throw new SelectionError(ERROR_KIND.invalidResponse);
-      catalogCache=validated; return catalogCache;
+      const validated = catalogUrl === CITY_POP_CATALOG_URL ? validateCityPopCatalog(payload) : validateCatalog(payload);
+      if (!validated) throw new SelectionError(ERROR_KIND.invalidResponse);
+      catalogCache.set(catalogUrl, validated);
+      return validated;
     })();
     catalogPromise=pending;
     try { return await pending; }
@@ -190,9 +210,10 @@
     if (activeRequest) activeRequest.abort();
     const requestGeneration=++generation; lastSelection=seed; dom.retry.hidden=true; dom.status.textContent="一曲相談しています…"; setLoading(true); setRerollBusy(true);
     try {
-      const catalog=await loadCatalog(requestGeneration); if (requestGeneration!==generation || catalog===null) return;
+      const isCityPop = seed.shelf === cityPopShelf;
+      const catalog=await loadCatalog(requestGeneration,isCityPop ? CITY_POP_CATALOG_URL : CATALOG_URL); if (requestGeneration!==generation || catalog===null) return;
       currentShelf = seed.shelf;
-      candidates = currentShelf.artistKeys.flatMap(key => {
+      candidates = isCityPop ? catalog : currentShelf.artistKeys.flatMap(key => {
         const artist = artists[key];
         return catalog.get(artist.primaryArtistId).map(track => ({ artist, track }));
       });
@@ -219,7 +240,7 @@
   setRerollBusy(false);
   dom.form.addEventListener("submit",event=>{event.preventDefault();startSelected();});
   document.querySelectorAll('input[name="mood"]').forEach(input=>input.addEventListener("change",clearSelection));
-  dom.retry.addEventListener("click",()=>{catalogCache=null;catalogPromise=null;if(lastSelection) search(lastSelection); else startSelected();});
+  dom.retry.addEventListener("click",()=>{catalogCache.delete(lastSelection?.shelf === cityPopShelf ? CITY_POP_CATALOG_URL : CATALOG_URL);catalogPromise=null;if(lastSelection) search(lastSelection); else startSelected();});
   dom.reroll.addEventListener("click",handleReroll);
   dom.reset.addEventListener("click",reset);
 })();

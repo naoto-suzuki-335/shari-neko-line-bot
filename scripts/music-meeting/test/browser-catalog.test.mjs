@@ -9,6 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const scriptPath = path.join(root, "docs/music-meeting/music-meeting.js");
 const catalogPath = path.join(root, "docs/music-meeting/data/catalog.json");
 const originalSource = await readFile(scriptPath, "utf8");
+const cityPopCatalog = JSON.parse(await readFile(path.join(root, "docs/music-meeting/data/city-pop.json"), "utf8"));
 const realCatalog = JSON.parse(await readFile(catalogPath, "utf8"));
 
 function clone(value) { return structuredClone(value); }
@@ -17,10 +18,10 @@ function harness() {
   const marker = "  const required=Object.values(dom);";
   const injection = `
   Object.assign(globalThis.__hooks,{
-    CATALOG_URL,ERROR_MESSAGE,ERROR_KIND,SelectionError,validateCatalog,loadCatalog,nextTrack,
+    CATALOG_URL,ERROR_MESSAGE,ERROR_KIND,SelectionError,validateCatalog,validateCityPopCatalog,loadCatalog,nextTrack,chooseSeed,CITY_POP_CATALOG_URL,
     setGeneration:value=>{generation=value;},
     cancelPending:()=>{generation+=1;if(activeRequest)activeRequest.abort();activeRequest=null;catalogPromise=null;return generation;},
-    clearCatalogCache:()=>{catalogCache=null;catalogPromise=null;},
+    clearCatalogCache:()=>{catalogCache.clear();catalogPromise=null;},
     setDrawState:value=>{candidates=value.candidates;remainingIds=value.remainingIds;currentTrackId=value.currentTrackId;},
     setCurrentTrackId:value=>{currentTrackId=value;},
     getDrawState:()=>({remainingIds:[...remainingIds],currentTrackId,currentArtistLabel:currentArtist?.label ?? null})
@@ -256,7 +257,7 @@ test("気分変更と再抽選はカタログを破棄せずfetchしない", () 
   assert.equal(/fetch\(|loadCatalog\(|catalogCache\s*=\s*null/.test(clearSelectionSource), false);
   assert.match(clearSelectionSource, /catalogPromise=null/);
   assert.equal(/fetch\(|loadCatalog\(/.test(rerollSource), false);
-  assert.match(originalSource, /dom\.retry\.addEventListener\("click",\(\)=>\{catalogCache=null;catalogPromise=null;/);
+  assert.match(originalSource, /dom\.retry\.addEventListener\("click",\(\)=>\{catalogCache\.delete\(.*catalogPromise=null;/);
 });
 
 test("棚全体を一巡して同じアーティストの別曲と別アーティストを選ぶ", () => {
@@ -292,4 +293,24 @@ test("正式エラー文を維持し、禁止APIとApple直接検索を含まな
   assert.equal(/localStorage|sessionStorage|indexedDB|caches\.open|\.play\(/.test(originalSource), false);
   assert.equal(/artwork\.alt=`/.test(originalSource), false);
   assert.equal((originalSource.match(/\bfetch\(/g) || []).length, 1);
+});
+
+test("シティポップ棚は専用データを読み、既存棚やおまかせの対象と混ざらない", async () => {
+  const h = harness();
+  const { CATALOG_URL, CITY_POP_CATALOG_URL, chooseSeed, loadCatalog } = h.hooks;
+  assert.equal(chooseSeed("city-pop").shelf.label, "エモいシティポップ");
+  assert.equal(chooseSeed("night").shelf.label, "夜にゆっくり聴きたい");
+  assert.equal(chooseSeed("omakase").shelf.artistKeys.length, 3);
+
+  const requests = [];
+  h.hooks.setGeneration(1);
+  h.setFetch(async url => {
+    requests.push(url);
+    return response(url === CITY_POP_CATALOG_URL ? cityPopCatalog : realCatalog);
+  });
+  assert.equal((await loadCatalog(1, CITY_POP_CATALOG_URL)).length, cityPopCatalog.length);
+  assert.equal((await loadCatalog(1)).size, 15);
+  await loadCatalog(1, CITY_POP_CATALOG_URL);
+  assert.deepEqual(requests, [CITY_POP_CATALOG_URL, CATALOG_URL]);
+  assert.equal(h.hooks.validateCityPopCatalog([...cityPopCatalog, cityPopCatalog[0]]), null);
 });
