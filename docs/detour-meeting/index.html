@@ -40,6 +40,13 @@
     header { margin: 20px 0 26px; text-align: center; }
     h1 { margin: 0; color: var(--accent); font-size: clamp(1.8rem, 7vw, 2.7rem); line-height: 1.35; }
     .intro { margin: 10px 0 0; color: var(--muted); }
+    .intro-video {
+      display: block;
+      width: min(100%, 320px);
+      height: auto;
+      margin: 14px auto 0;
+      border-radius: 12px;
+    }
     .panel {
       padding: clamp(18px, 5vw, 28px);
       border: 1px solid var(--border);
@@ -128,6 +135,7 @@
     @media (max-width: 560px) {
       .choices, .preference-options, .result-actions { grid-template-columns: 1fr; }
       .panel { border-radius: 14px; }
+      .intro-video { width: min(100%, 260px); }
     }
     @media (hover: hover) and (pointer: fine) {
       button:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--accent-dark); color: #fff; -webkit-text-fill-color: #fff; }
@@ -143,6 +151,10 @@
     <header>
       <h1>しゃりねこ寄り道会議</h1>
       <p class="intro">今日の寄り道先を、しゃりねこと相談します。</p>
+      <video id="detour-intro-video" class="intro-video" width="640" height="360"
+        poster="./assets/sharineko-detour-intro.jpg" muted playsinline preload="none" aria-hidden="true">
+        <source src="./assets/sharineko-detour-intro.mp4" type="video/mp4">
+      </video>
     </header>
 
     <section class="panel" aria-label="寄り道会議">
@@ -216,6 +228,12 @@
       <noscript><p class="noscript">寄り道会議を利用するにはJavaScriptが必要です。</p></noscript>
     </section>
   </main>
+  <script>
+    if (window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+      const introVideo = document.getElementById("detour-intro-video");
+      introVideo.play().catch(() => {});
+    }
+  </script>
   <script src="./detour-meeting.js?v=17" defer></script>
 </body>
 </html>
