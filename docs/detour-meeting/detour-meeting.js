@@ -64,6 +64,25 @@
       comment: "餃子もワインもおいしいです。"
     },
     {
+      id: "curated-trattoria-da-kenzo",
+      area: "kannai-sakuragicho",
+      genres: ["meal"],
+      name: "Trattoria Da KENZO（トラットリア・ダ・ケンゾー）",
+      genre: "イタリアン",
+      address: "神奈川県横浜市中区相生町5-78 清栄ビル馬車道3F",
+      url: "https://tabelog.com/kanagawa/A1401/A140104/14078936/",
+      counter: true
+    },
+    {
+      id: "curated-le-bar-a-vin-52-kannai",
+      area: "kannai-sakuragicho",
+      genres: ["meal", "drinks"],
+      name: "Le Bar a Vin 52 関内店",
+      genre: "ワインバー",
+      address: "神奈川県横浜市中区南仲通1-13 アール・ケープラザ横浜関内1F",
+      url: "https://www.lbv52.jp/shops/kannai/index.html"
+    },
+    {
       id: "J000053953",
       area: "kawasaki",
       genres: ["meal"],
