@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="しゃりねこと、海外のラジオを一局。">
+  <title>しゃりねこラジオ</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f4eee2;
+      --ink: #263848;
+      --muted: #515c66;
+      --paper: #fffbf2;
+      --line: #d9cabb;
+      --action: #325867;
+      font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+
+    main {
+      width: min(720px, 100%);
+      margin-inline: auto;
+      padding: 24px max(18px, env(safe-area-inset-right)) calc(42px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    }
+
+    a { color: var(--action); }
+
+    a:focus-visible, button:focus-visible {
+      outline: 3px solid var(--ink);
+      outline-offset: 4px;
+    }
+
+    .back { font-size: .9rem; }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: clamp(12px, 4vw, 26px);
+      margin-block: 26px;
+      padding: clamp(16px, 5vw, 28px);
+      border-radius: 18px;
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    header img { width: clamp(56px, 15vw, 92px); height: auto; }
+
+    h1, h2, p { margin: 0; }
+
+    h1 { font-size: clamp(1.45rem, 5.6vw, 2.5rem); line-height: 1.25; }
+    header p { margin-top: 5px; font-size: .9rem; }
+
+    .stations { display: grid; gap: 12px; }
+
+    .station {
+      padding: clamp(16px, 4vw, 24px);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--paper);
+    }
+
+    .station h2 { font-size: clamp(1.15rem, 4vw, 1.5rem); line-height: 1.3; }
+    .station p { margin-top: 5px; color: var(--muted); font-size: .95rem; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      margin-top: 12px;
+    }
+
+    .listen {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 14px;
+      border: 1px solid var(--action);
+      border-radius: 8px;
+      background: var(--action);
+      color: white;
+      font: inherit;
+      font-weight: 650;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .listen[hidden] { display: none; }
+    .station .status { margin-top: 8px; }
+    .status:empty { margin: 0; }
+  </style>
+  <script src="./radio.js" defer></script>
+</head>
+<body>
+  <main>
+    <a class="back" href="../home/">← しゃりねこ案内所へ戻る</a>
+    <header>
+      <img src="../assets/images/games/best-shot/rolling-sharineko.png" width="92" height="92" alt="">
+      <div>
+        <h1>しゃりねこラジオ</h1>
+        <p>いま流しておく一局を。</p>
+      </div>
+    </header>
+
+    <div class="stations">
+      <section class="station" aria-labelledby="eagle-title">
+        <h2 id="eagle-title">The Eagle</h2>
+        <p>アメリカの王道クラシックロック</p>
+        <div class="controls">
+          <button class="listen" id="eagle-toggle" type="button" hidden>ここで聴く</button>
+          <a data-stop-eagle href="https://listen.181fm.com/181-eagle_128k.mp3" aria-label="The Eagleの公式配信を開く">公式配信を開く</a>
+        </div>
+        <audio id="eagle-audio" preload="none" hidden></audio>
+        <p class="status" id="eagle-status" role="status"></p>
+      </section>
+
+      <section class="station" aria-labelledby="bbc-title">
+        <h2 id="bbc-title">BBC Radio 2</h2>
+        <p>英国の音楽とDJトーク</p>
+        <div class="controls">
+          <a class="listen" data-stop-eagle href="https://www.bbc.co.uk/sounds/play/live/bbc_radio_two" aria-label="BBC Radio 2の公式プレーヤーで聴く">公式プレーヤーで聴く</a>
+        </div>
+      </section>
+
+      <section class="station" aria-labelledby="jazz-title">
+        <h2 id="jazz-title">Jazz24</h2>
+        <p>シアトル発のジャズ専門局</p>
+        <div class="controls">
+          <a class="listen" data-stop-eagle href="https://www.jazz24.org/listening" aria-label="Jazz24の公式プレーヤーで聴く">公式プレーヤーで聴く</a>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
