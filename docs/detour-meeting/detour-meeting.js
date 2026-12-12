@@ -83,6 +83,76 @@
       url: "https://www.lbv52.jp/shops/kannai/index.html"
     },
     {
+      id: "curated-shokudo-sezaki",
+      area: "kannai-sakuragicho",
+      genres: ["meal", "drinks"],
+      name: "食堂 せざき",
+      genre: "和食・居酒屋",
+      address: "神奈川県横浜市中区相生町5-97 第七須賀ビル1F",
+      url: "https://tabelog.com/kanagawa/A1401/A140104/14098324/",
+      counter: true
+    },
+    {
+      id: "J000696441",
+      area: "kannai-sakuragicho",
+      genres: ["meal", "drinks"],
+      name: "炭火焼鳥専門店 関内 鶏炎",
+      genre: "焼き鳥",
+      address: "神奈川県横浜市中区常盤町5-69-2",
+      url: "https://www.hotpepper.jp/strJ000696441/",
+      counter: true
+    },
+    {
+      id: "curated-the-bar-casablanca",
+      area: "kannai-sakuragicho",
+      genres: ["drinks"],
+      name: "ザ・バー・カサブランカ",
+      genre: "バー",
+      address: "神奈川県横浜市中区相生町5-79 ベルビル馬車道B1F",
+      url: "https://tabelog.com/kanagawa/A1401/A140104/14001338/",
+      counter: true
+    },
+    {
+      id: "curated-vinoteca-sakura",
+      area: "kannai-sakuragicho",
+      genres: ["meal"],
+      name: "ヴィノテカサクラ",
+      genre: "イタリアン",
+      address: "神奈川県横浜市中区太田町4-47 コーワ太田町ビル1F",
+      url: "https://tabelog.com/kanagawa/A1401/A140104/14002095/",
+      counter: true
+    },
+    {
+      id: "curated-osteria-austro",
+      area: "kannai-sakuragicho",
+      genres: ["meal"],
+      name: "オステリア・アウストロ",
+      genre: "イタリアン",
+      address: "神奈川県横浜市中区北仲通3-34-2 1F",
+      url: "https://austro.jp/",
+      counter: true
+    },
+    {
+      id: "J000962211",
+      area: "kannai-sakuragicho",
+      genres: ["meal", "drinks"],
+      name: "イタリアワイン＆バール クラッ",
+      genre: "イタリアン・ワインバー",
+      address: "神奈川県横浜市中区住吉町5-62 篠原ビル1F",
+      url: "https://www.hotpepper.jp/strJ000962211/",
+      counter: true
+    },
+    {
+      id: "J004492258",
+      area: "kannai-sakuragicho",
+      genres: ["meal"],
+      name: "miiro",
+      genre: "イタリアン",
+      address: "神奈川県横浜市中区弁天通3-39 ライオンズマンション関内第弍101",
+      url: "https://www.hotpepper.jp/strJ004492258/",
+      counter: true
+    },
+    {
       id: "J000053953",
       area: "kawasaki",
       genres: ["meal"],
