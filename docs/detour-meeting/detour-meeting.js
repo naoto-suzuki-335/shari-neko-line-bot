@@ -30,6 +30,50 @@
   const GENRE_KEYS = new Set(["meal", "cafe", "drinks", "omakase"]);
   const FRIENDLY_ERROR = "うまく相談できませんでした。少し待ってから、もう一度お試しください。";
   const REROLL_TOP_GAP = 16;
+  const CURATED_SHOP_CHANCE = 0.25;
+  const CURATED_SHOPS = [
+    {
+      id: "J001169915",
+      area: "kannai-sakuragicho",
+      genres: ["meal"],
+      name: "イタリアンバル AMIGO 馬車道店",
+      genre: "イタリアン・フレンチ",
+      address: "神奈川県横浜市中区相生町4-70-2",
+      url: "https://www.hotpepper.jp/strJ001169915/",
+      counter: true
+    },
+    {
+      id: "J001218484",
+      area: "kannai-sakuragicho",
+      genres: ["meal", "drinks"],
+      name: "CAMPARI",
+      genre: "イタリアン・フレンチ",
+      address: "神奈川県横浜市中区相生町2-38 佐藤相生ビル1F",
+      url: "https://www.hotpepper.jp/strJ001218484/",
+      counter: true,
+      comment: "ひとりでも寄りやすいカウンター席があります。"
+    },
+    {
+      id: "curated-yokohama-party-gyoza",
+      area: "kannai-sakuragicho",
+      genres: ["drinks"],
+      name: "横浜 PARTY GYOZA",
+      genre: "餃子",
+      address: "神奈川県横浜市中区相生町3-53 GPビル1F A区画",
+      url: "https://tabelog.com/kanagawa/A1401/A140104/14087163/",
+      comment: "餃子もワインもおいしいです。"
+    },
+    {
+      id: "J000053953",
+      area: "kawasaki",
+      genres: ["meal"],
+      name: "モナリザン",
+      genre: "イタリアン・フレンチ",
+      address: "神奈川県川崎市川崎区東田町4-10",
+      url: "https://www.hotpepper.jp/strJ000053953/",
+      counter: true
+    }
+  ];
 
   const dom = {
     form: document.getElementById("detour-form"),
@@ -48,6 +92,7 @@
     preferenceNote: document.getElementById("preference-note"),
     facilityTags: document.getElementById("facility-tags"),
     genre: document.getElementById("shop-genre"),
+    distanceLabel: document.getElementById("shop-distance-label"),
     distance: document.getElementById("shop-distance"),
     budget: document.getElementById("shop-budget"),
     address: document.getElementById("shop-address"),
@@ -181,7 +226,7 @@
 
       const payload = await response.json();
       const validated = validateResponse(payload, areaKey, genreKey, preferenceKey);
-      candidates = validated.candidates;
+      candidates = mergeCuratedShops(validated.candidates, areaKey, genreKey, preferenceKey);
       searchPreference = validated.preference;
       displayRandomCandidate();
       scheduleResultScroll();
@@ -199,6 +244,48 @@
         setAgainButtonBusy(false);
       }
     }
+  }
+
+  function mergeCuratedShops(apiCandidates, areaKey, genreKey, preferenceKey) {
+    const result = new Map(apiCandidates.map((candidate) => [candidate.id, candidate]));
+    for (const shop of CURATED_SHOPS) {
+      if (shop.area !== areaKey || (genreKey !== "omakase" && !shop.genres.includes(genreKey))) {
+        continue;
+      }
+      const match = result.get(shop.id) || apiCandidates.find((candidate) =>
+        normalizeShopName(candidate.name) === normalizeShopName(shop.name)
+      );
+      if (match) {
+        result.set(match.id, {
+          ...match,
+          candidateSource: preferenceKey === "counter" && shop.counter ? "priority" : match.candidateSource,
+          curated: true,
+          comment: shop.comment
+        });
+        continue;
+      }
+      if (preferenceKey && !(preferenceKey === "counter" && shop.counter)) {
+        continue;
+      }
+      result.set(shop.id, {
+        ...shop,
+        genre: { name: shop.genre },
+        distanceMeters: null,
+        budget: "予算情報なし",
+        openingHours: "",
+        closed: "",
+        access: "",
+        facilityTags: shop.counter ? ["カウンター席あり"] : [],
+        candidateSource: preferenceKey === "counter" ? "priority" : "",
+        curated: true,
+        fromApi: false
+      });
+    }
+    return [...result.values()];
+  }
+
+  function normalizeShopName(name) {
+    return name.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
   }
 
   function validateResponse(payload, requestedArea, requestedGenre, requestedPreferenceKey) {
@@ -354,7 +441,9 @@
 
   function buildFeatureTags(candidate) {
     let distanceTag;
-    if (candidate.distanceMeters <= 300) {
+    if (candidate.distanceMeters === null) {
+      distanceTag = "";
+    } else if (candidate.distanceMeters <= 300) {
       distanceTag = "300m以内";
     } else if (candidate.distanceMeters <= 500) {
       distanceTag = "500m以内";
@@ -364,7 +453,7 @@
       distanceTag = "少し歩きます";
     }
 
-    const tags = [distanceTag];
+    const tags = distanceTag ? [distanceTag] : [];
     const genreName = candidate.genre.name.trim();
     if (genreName.length <= 20) {
       tags.push(genreName);
@@ -385,6 +474,12 @@
   }
 
   function buildCatComment(candidate, genreKey) {
+    if (candidate.comment) {
+      return candidate.comment;
+    }
+    if (candidate.distanceMeters === null) {
+      return "きょうは、こちらに寄ってみませんか。";
+    }
     const pool = [];
     if (candidate.distanceMeters <= 300) {
       pool.push(
@@ -598,7 +693,7 @@
 
   function scrollResultIfNeeded() {
     const resultRect = dom.result.getBoundingClientRect();
-    const creditRect = dom.credit.getBoundingClientRect();
+    const bottom = dom.credit.hidden ? resultRect.bottom : dom.credit.getBoundingClientRect().bottom;
     const viewport = getViewportBounds();
     if (!viewport) {
       return;
@@ -606,8 +701,8 @@
 
     const resultAndCreditRect = {
       top: resultRect.top,
-      bottom: creditRect.bottom,
-      height: creditRect.bottom - resultRect.top
+      bottom,
+      height: bottom - resultRect.top
     };
     if (resultAndCreditRect.height <= viewport.height) {
       scrollRectIfNeeded(resultAndCreditRect, viewport);
@@ -736,7 +831,12 @@
 
   function displayRandomCandidate() {
     const available = getAvailableCandidates();
-    const candidate = available[Math.floor(Math.random() * available.length)];
+    const curated = available.filter((candidate) => candidate.curated);
+    const regular = available.filter((candidate) => !candidate.curated);
+    const pool = curated.length && regular.length
+      ? (Math.random() < CURATED_SHOP_CHANCE ? curated : regular)
+      : available;
+    const candidate = pool[Math.floor(Math.random() * pool.length)];
     if (!candidate) {
       hideResult();
       showStatus(FRIENDLY_ERROR);
@@ -745,13 +845,15 @@
 
     dom.name.textContent = candidate.name;
     dom.genre.textContent = candidate.genre.name;
-    dom.distance.textContent = `${candidate.distanceMeters}m`;
+    setOptionalDetail(dom.distanceLabel, dom.distance,
+      candidate.distanceMeters === null ? "" : `${candidate.distanceMeters}m`);
     dom.budget.textContent = candidate.budget;
     dom.address.textContent = candidate.address;
     setOptionalDetail(dom.hoursLabel, dom.hours, candidate.openingHours);
     setOptionalDetail(dom.closedLabel, dom.closed, candidate.closed);
     setOptionalDetail(dom.accessLabel, dom.access, candidate.access);
     dom.link.href = candidate.url;
+    dom.credit.hidden = candidate.fromApi === false;
     dom.commentEmoji.textContent = buildCatCommentEmoji(candidate, selectedGenreKey);
     dom.commentText.textContent = buildCatComment(candidate, selectedGenreKey);
     dom.comment.hidden = false;
@@ -842,6 +944,7 @@
 
   function hideResult() {
     dom.result.hidden = true;
+    dom.credit.hidden = false;
     dom.name.textContent = "";
     dom.commentEmoji.textContent = "";
     dom.commentText.textContent = "";
@@ -853,7 +956,7 @@
     dom.facilityTags.replaceChildren();
     dom.facilityTags.hidden = true;
     dom.genre.textContent = "";
-    dom.distance.textContent = "";
+    setOptionalDetail(dom.distanceLabel, dom.distance, "");
     dom.budget.textContent = "";
     dom.address.textContent = "";
     setOptionalDetail(dom.hoursLabel, dom.hours, "");
