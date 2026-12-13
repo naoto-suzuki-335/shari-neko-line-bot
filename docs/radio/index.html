@@ -99,7 +99,7 @@
     .station .status { margin-top: 8px; }
     .status:empty { margin: 0; }
   </style>
-  <script src="./radio.js" defer></script>
+  <script src="./radio.js?v=2" defer></script>
 </head>
 <body>
   <main>
@@ -122,6 +122,7 @@
         </div>
         <audio id="eagle-audio" preload="none" hidden></audio>
         <p class="status" id="eagle-status" role="status"></p>
+        <p id="eagle-track" hidden></p>
       </section>
 
       <section class="station" aria-labelledby="bbc-title">

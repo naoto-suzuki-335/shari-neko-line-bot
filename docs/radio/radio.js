@@ -4,11 +4,96 @@
   const toggle = document.getElementById("eagle-toggle");
   const audio = document.getElementById("eagle-audio");
   const status = document.getElementById("eagle-status");
+  const track = document.getElementById("eagle-track");
   const links = document.querySelectorAll("[data-stop-eagle]");
   const stream = links[0].href;
   let active = false;
   let attempt = 0;
   let timeoutId;
+  let trackTimer;
+  let trackRequest;
+
+  function showTrack(label) {
+    track.textContent = label;
+    track.hidden = !label;
+  }
+
+  function stopTrackLookup() {
+    window.clearTimeout(trackTimer);
+    trackTimer = undefined;
+    trackRequest?.abort();
+    trackRequest = undefined;
+    showTrack("");
+  }
+
+  async function readTrack(signal) {
+    const response = await fetch(stream, {
+      headers: { "Icy-MetaData": "1" },
+      signal
+    });
+    const interval = Number(response.headers.get("icy-metaint"));
+    if (!response.ok || !response.body || !Number.isInteger(interval) || interval < 1 || interval > 65536) {
+      return "";
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let chunk = new Uint8Array();
+
+    async function readBytes(length) {
+      const bytes = new Uint8Array(length);
+      for (let offset = 0; offset < length;) {
+        if (!chunk.length) {
+          const { done, value } = await reader.read();
+          if (done) throw new Error("Incomplete ICY metadata");
+          chunk = value;
+        }
+        const size = Math.min(chunk.length, length - offset);
+        bytes.set(chunk.subarray(0, size), offset);
+        chunk = chunk.subarray(size);
+        offset += size;
+      }
+      return bytes;
+    }
+
+    try {
+      for (let block = 0; block < 4; block += 1) {
+        await readBytes(interval);
+        const [size] = await readBytes(1);
+        const metadata = decoder.decode(await readBytes(size * 16));
+        const stationTitle = metadata.match(/StreamTitle='(.*?)';/)?.[1].trim();
+        const [artist, ...parts] = stationTitle?.split(" - ") ?? [];
+        const title = parts.join(" - ").trim();
+        if (artist?.trim() && title) return `${title} — ${artist.trim()}`;
+      }
+      return "";
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  async function updateTrack() {
+    if (trackRequest || trackTimer !== undefined) return;
+    const request = new AbortController();
+    trackRequest = request;
+    const deadline = window.setTimeout(() => request.abort(), 6000);
+    let label = "";
+    try {
+      label = await readTrack(request.signal);
+    } catch {
+      // The audio element can keep playing if track metadata is unavailable.
+    } finally {
+      window.clearTimeout(deadline);
+      request.abort();
+    }
+    if (trackRequest !== request) return;
+    trackRequest = undefined;
+    showTrack(label);
+    trackTimer = window.setTimeout(() => {
+      trackTimer = undefined;
+      updateTrack();
+    }, 15000);
+  }
 
   function stop(message = "") {
     if (!active) {
@@ -17,6 +102,7 @@
     active = false;
     attempt += 1;
     window.clearTimeout(timeoutId);
+    stopTrackLookup();
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
@@ -33,6 +119,7 @@
       return;
     }
     status.textContent = "接続中…";
+    stopTrackLookup();
     window.clearTimeout(timeoutId);
     timeoutId = window.setTimeout(playbackFailed, 12000);
   }
@@ -61,6 +148,7 @@
     if (active && !audio.paused) {
       window.clearTimeout(timeoutId);
       status.textContent = "ライブ再生中";
+      updateTrack();
     }
   });
   audio.addEventListener("waiting", waitForPlayback);
