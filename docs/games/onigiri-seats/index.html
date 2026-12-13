@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>しゃりねこ、お席はこちら。</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./game.js?v=3" defer></script>
+</head>
+<body>
+  <main>
+    <a href="../../home/">← しゃりねこ案内所へ戻る</a>
+    <header>
+      <img src="assets/08_onigiri.png" alt="" width="72" height="72">
+      <h1>しゃりねこ、<br>お席はこちら。</h1>
+    </header>
+    <nav id="stages" aria-label="問題を選ぶ"></nav>
+    <div class="layout">
+      <section id="clue-panel" class="sheet" aria-labelledby="clue-heading" tabindex="-1">
+        <h2 id="clue-heading">ヒント</h2>
+        <ol id="clues"></ol>
+      </section>
+      <section class="sheet" aria-labelledby="board-heading">
+        <h2 id="board-heading">席に案内する</h2>
+        <p class="rules">ねこを選び、席をタップ。座ったねこも選び直せます。</p>
+        <details>
+          <summary>ヒントの読み方</summary>
+          <p>左右は画面を見た向きです。「左」は同じ列の左側、「すぐ左・すぐ右」「となり」は同じ列の隣の席。「向かい」は別の列の同じ位置、「斜め向かい」は別の列で左右に1席ずれた位置です。</p>
+        </details>
+        <div id="board"></div>
+        <div id="pool" aria-label="待っているねこ"></div>
+        <div class="actions">
+          <button id="check" type="button">これでどう？</button>
+          <button id="reset" type="button">はじめから</button>
+          <button id="next" type="button" hidden>次の問題へ</button>
+        </div>
+        <p id="status" role="status"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
