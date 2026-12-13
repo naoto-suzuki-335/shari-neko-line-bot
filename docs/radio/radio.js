@@ -1,32 +1,9 @@
 (() => {
   "use strict";
 
-  const toggle = document.getElementById("eagle-toggle");
-  const audio = document.getElementById("eagle-audio");
-  const status = document.getElementById("eagle-status");
-  const track = document.getElementById("eagle-track");
-  const links = document.querySelectorAll("[data-stop-eagle]");
-  const stream = links[0].href;
-  let active = false;
-  let attempt = 0;
-  let timeoutId;
-  let trackTimer;
-  let trackRequest;
+  let stopCurrent = null;
 
-  function showTrack(label) {
-    track.textContent = label;
-    track.hidden = !label;
-  }
-
-  function stopTrackLookup() {
-    window.clearTimeout(trackTimer);
-    trackTimer = undefined;
-    trackRequest?.abort();
-    trackRequest = undefined;
-    showTrack("");
-  }
-
-  async function readTrack(signal) {
+  async function readTrack(stream, signal) {
     const response = await fetch(stream, {
       headers: { "Icy-MetaData": "1" },
       signal
@@ -72,89 +49,122 @@
     }
   }
 
-  async function updateTrack() {
-    if (trackRequest || trackTimer !== undefined) return;
-    const request = new AbortController();
-    trackRequest = request;
-    const deadline = window.setTimeout(() => request.abort(), 6000);
-    let label = "";
-    try {
-      label = await readTrack(request.signal);
-    } catch {
-      // The audio element can keep playing if track metadata is unavailable.
-    } finally {
-      window.clearTimeout(deadline);
-      request.abort();
+  function setupPlayer(station) {
+    const toggle = station.querySelector("button");
+    const audio = station.querySelector("audio");
+    const status = station.querySelector(".status");
+    const track = station.querySelector(".track");
+    const stream = station.dataset.stream;
+    let active = false;
+    let attempt = 0;
+    let timeoutId;
+    let trackTimer;
+    let trackRequest;
+
+    function showTrack(label) {
+      track.textContent = label;
+      track.hidden = !label;
     }
-    if (trackRequest !== request) return;
-    trackRequest = undefined;
-    showTrack(label);
-    trackTimer = window.setTimeout(() => {
+
+    function stopTrackLookup() {
+      window.clearTimeout(trackTimer);
       trackTimer = undefined;
-      updateTrack();
-    }, 15000);
-  }
-
-  function stop(message = "") {
-    if (!active) {
-      return;
-    }
-    active = false;
-    attempt += 1;
-    window.clearTimeout(timeoutId);
-    stopTrackLookup();
-    audio.pause();
-    audio.removeAttribute("src");
-    audio.load();
-    toggle.textContent = "ここで聴く";
-    status.textContent = message;
-  }
-
-  function playbackFailed() {
-    stop("再生できませんでした。公式配信からお試しください。");
-  }
-
-  function waitForPlayback() {
-    if (!active) {
-      return;
-    }
-    status.textContent = "接続中…";
-    stopTrackLookup();
-    window.clearTimeout(timeoutId);
-    timeoutId = window.setTimeout(playbackFailed, 12000);
-  }
-
-  toggle.addEventListener("click", async () => {
-    if (active) {
-      stop("停止しました。");
-      return;
+      trackRequest?.abort();
+      trackRequest = undefined;
+      showTrack("");
     }
 
-    active = true;
-    const currentAttempt = ++attempt;
-    toggle.textContent = "停止";
-    audio.src = stream;
-    waitForPlayback();
-    try {
-      await audio.play();
-    } catch {
-      if (currentAttempt === attempt) {
-        playbackFailed();
+    async function updateTrack() {
+      if (trackRequest || trackTimer !== undefined) return;
+      const request = new AbortController();
+      trackRequest = request;
+      const deadline = window.setTimeout(() => request.abort(), 6000);
+      let label = "";
+      try {
+        label = await readTrack(stream, request.signal);
+      } catch {
+        // The audio element can keep playing if track metadata is unavailable.
+      } finally {
+        window.clearTimeout(deadline);
+        request.abort();
       }
+      if (trackRequest !== request) return;
+      trackRequest = undefined;
+      showTrack(label);
+      trackTimer = window.setTimeout(() => {
+        trackTimer = undefined;
+        updateTrack();
+      }, 15000);
     }
-  });
 
-  audio.addEventListener("playing", () => {
-    if (active && !audio.paused) {
+    function stop(message = "") {
+      if (!active) {
+        return;
+      }
+      stopCurrent = null;
+      active = false;
+      attempt += 1;
       window.clearTimeout(timeoutId);
-      status.textContent = "ライブ再生中";
-      updateTrack();
+      stopTrackLookup();
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      toggle.textContent = "ここで聴く";
+      status.textContent = message;
     }
+
+    function playbackFailed() {
+      stop("再生できませんでした。「公式配信を開く」からお試しください。");
+    }
+
+    function waitForPlayback() {
+      if (!active) {
+        return;
+      }
+      status.textContent = "接続中…";
+      stopTrackLookup();
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(playbackFailed, 12000);
+    }
+
+    toggle.addEventListener("click", async () => {
+      if (active) {
+        stop("停止しました。");
+        return;
+      }
+
+      stopCurrent?.("停止しました。");
+      stopCurrent = stop;
+      active = true;
+      const currentAttempt = ++attempt;
+      toggle.textContent = "停止";
+      audio.src = stream;
+      waitForPlayback();
+      try {
+        await audio.play();
+      } catch {
+        if (currentAttempt === attempt) {
+          playbackFailed();
+        }
+      }
+    });
+
+    audio.addEventListener("playing", () => {
+      if (active && !audio.paused) {
+        window.clearTimeout(timeoutId);
+        status.textContent = "ライブ再生中";
+        updateTrack();
+      }
+    });
+    audio.addEventListener("waiting", waitForPlayback);
+    audio.addEventListener("error", playbackFailed);
+    audio.addEventListener("ended", playbackFailed);
+    toggle.hidden = false;
+  }
+
+  document.querySelectorAll("[data-stream]").forEach(setupPlayer);
+  document.querySelectorAll("[data-stop-radio]").forEach((link) => {
+    link.addEventListener("click", () => stopCurrent?.());
   });
-  audio.addEventListener("waiting", waitForPlayback);
-  audio.addEventListener("error", playbackFailed);
-  audio.addEventListener("ended", playbackFailed);
-  links.forEach((link) => link.addEventListener("click", () => stop()));
-  window.addEventListener("pagehide", () => stop());
-  toggle.hidden = false;
+  window.addEventListener("pagehide", () => stopCurrent?.());
 })();
