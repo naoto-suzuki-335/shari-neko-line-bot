@@ -59,6 +59,42 @@
     h1 { font-size: clamp(1.45rem, 5.6vw, 2.5rem); line-height: 1.25; }
     header p { margin-top: 5px; font-size: .9rem; }
 
+    .radio-intro {
+      position: relative;
+      width: min(100%, 260px);
+      aspect-ratio: 16 / 9;
+      margin: -8px auto 20px;
+      overflow: hidden;
+      border-radius: 14px;
+    }
+
+    .radio-intro img, .radio-intro video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .intro-toggle {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      min-width: 44px;
+      min-height: 44px;
+      padding-inline: 10px;
+      border: 0;
+      border-radius: 8px;
+      background: #263848e6;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .intro-toggle:focus-visible {
+      outline: 2px solid white;
+      outline-offset: -4px;
+    }
+
     .stations { display: grid; gap: 12px; }
 
     .station {
@@ -111,6 +147,12 @@
         <p>いま流しておく一局を。</p>
       </div>
     </header>
+
+    <div class="radio-intro">
+      <video data-src="./assets/sharineko-radio-intro.mp4" muted loop playsinline disablepictureinpicture preload="none" aria-hidden="true" hidden></video>
+      <img src="./assets/sharineko-radio-intro.jpg" width="640" height="360" alt="">
+      <button class="intro-toggle" type="button" aria-label="動画を一時停止" hidden><span aria-hidden="true">Ⅱ</span></button>
+    </div>
 
     <div class="stations">
       <section class="station" aria-labelledby="jazz-title" data-stream="https://knkx-live-a.edge.audiocdn.com/6285_64k">
@@ -206,5 +248,60 @@
       </section>
     </div>
   </main>
+  <script>
+    (() => {
+      if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+
+      const video = document.querySelector(".radio-intro video");
+      const poster = document.querySelector(".radio-intro img");
+      const toggle = document.querySelector(".intro-toggle");
+      const icon = toggle.querySelector("span");
+
+      function showPlayButton() {
+        if (video.error || poster.hidden) return;
+        toggle.setAttribute("aria-label", "動画を再生");
+        icon.textContent = "▶ 動画を再生";
+        toggle.hidden = false;
+      }
+
+      function updateToggle() {
+        toggle.setAttribute("aria-label", video.paused ? "動画を再生" : "動画を一時停止");
+        icon.textContent = video.paused ? "▶" : "Ⅱ";
+      }
+
+      const startupTimer = window.setTimeout(showPlayButton, 2500);
+
+      video.addEventListener("playing", () => {
+        window.clearTimeout(startupTimer);
+        video.autoplay = false;
+        poster.hidden = true;
+        toggle.hidden = false;
+        updateToggle();
+      });
+      video.addEventListener("pause", () => {
+        if (poster.hidden) updateToggle();
+      });
+      video.addEventListener("error", () => {
+        window.clearTimeout(startupTimer);
+        video.hidden = true;
+        poster.hidden = false;
+        toggle.hidden = true;
+      });
+      toggle.addEventListener("click", () => {
+        if (!poster.hidden || video.paused) {
+          video.play().catch(showPlayButton);
+        } else {
+          video.pause();
+        }
+      });
+
+      video.defaultMuted = true;
+      video.muted = true;
+      video.autoplay = true;
+      video.hidden = false;
+      video.src = video.dataset.src;
+      video.play().catch(showPlayButton);
+    })();
+  </script>
 </body>
 </html>
