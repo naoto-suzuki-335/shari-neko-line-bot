@@ -95,7 +95,20 @@
       outline-offset: -4px;
     }
 
-    .stations { display: grid; gap: 12px; }
+    .stations, .archive-programs { display: grid; gap: 12px; }
+
+    .archive { margin-top: 30px; }
+    .archive > h2 { margin-bottom: 12px; font-size: 1.35rem; }
+    .archive-hint { margin: -4px 0 12px; color: var(--muted); font-size: .9rem; }
+    .archive .station h3 { margin: 0; font-size: 1.15rem; line-height: 1.3; }
+
+    .archive-player iframe {
+      display: block;
+      width: 100%;
+      height: 166px;
+      margin-top: 12px;
+      border: 0;
+    }
 
     .station {
       padding: clamp(16px, 4vw, 24px);
@@ -135,7 +148,7 @@
     .station .status { margin-top: 8px; }
     .status:empty { margin: 0; }
   </style>
-  <script src="./radio.js?v=3" defer></script>
+  <script src="./radio.js?v=4" defer></script>
 </head>
 <body>
   <main>
@@ -247,6 +260,41 @@
         </div>
       </section>
     </div>
+    <section class="archive" aria-labelledby="archive-title">
+      <h2 id="archive-title">NTSの番組特集</h2>
+      <p class="archive-hint">選択肢が出たら「Listen in browser」を選ぶと、このページで聴けます。</p>
+      <div class="archive-programs">
+        <article class="station">
+          <h3>シティポップ入門</h3>
+          <p>大貫妙子や杏里。80年代シティポップの名曲をたどる。（約1時間）</p>
+          <div class="controls">
+            <button class="listen" type="button" data-archive-track="https://soundcloud.com/user-543006032/guide-to-citypop-1" aria-controls="archive-city-pop" aria-expanded="false" hidden>プレーヤーを開く</button>
+            <a data-stop-radio href="https://www.nts.live/shows/the-nts-guide-to/episodes/the-nts-guide-to-3rd-february-2023">NTSで聴く ↗</a>
+          </div>
+          <div class="archive-player" id="archive-city-pop" hidden></div>
+        </article>
+
+        <article class="station">
+          <h3>Pacific Breeze</h3>
+          <p>杏里から笠井紀美子、高中正義へ。シティポップと和フュージョン。（約2時間2分）</p>
+          <div class="controls">
+            <button class="listen" type="button" data-archive-track="https://soundcloud.com/nts-latest/light-in-the-attic-w-dj-pacific-breeze-150520" aria-controls="archive-pacific-breeze" aria-expanded="false" hidden>プレーヤーを開く</button>
+            <a data-stop-radio href="https://www.nts.live/shows/light-in-the-attic/episodes/light-in-the-attic-w-dj-pacific-breeze-15th-may-2020">NTSで聴く ↗</a>
+          </div>
+          <div class="archive-player" id="archive-pacific-breeze" hidden></div>
+        </article>
+
+        <article class="station">
+          <h3>和ジャズ</h3>
+          <p>稲垣次郎や鈴木宏昌。ファンクやグルーヴのある和ジャズ。（約1時間）</p>
+          <div class="controls">
+            <button class="listen" type="button" data-archive-track="https://soundcloud.com/user-643553014/j-digs-japanese-jazz-221124" aria-controls="archive-japanese-jazz" aria-expanded="false" hidden>プレーヤーを開く</button>
+            <a data-stop-radio href="https://www.nts.live/shows/j-digs/episodes/j-digs-japanese-jazz-22nd-november-2024">NTSで聴く ↗</a>
+          </div>
+          <div class="archive-player" id="archive-japanese-jazz" hidden></div>
+        </article>
+      </div>
+    </section>
   </main>
   <script>
     (() => {

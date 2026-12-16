@@ -2,6 +2,7 @@
   "use strict";
 
   let stopCurrent = null;
+  let closeArchive = null;
 
   async function readTrack(stream, signal) {
     const response = await fetch(stream, {
@@ -133,6 +134,7 @@
         return;
       }
 
+      closeArchive?.();
       stopCurrent?.("停止しました。");
       stopCurrent = stop;
       active = true;
@@ -162,9 +164,53 @@
     toggle.hidden = false;
   }
 
+  function setupArchive(toggle) {
+    const panel = document.getElementById(toggle.getAttribute("aria-controls"));
+
+    function close() {
+      panel.replaceChildren();
+      panel.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.textContent = "プレーヤーを開く";
+      closeArchive = null;
+    }
+
+    toggle.addEventListener("click", () => {
+      if (closeArchive === close) {
+        close();
+        return;
+      }
+
+      closeArchive?.();
+      stopCurrent?.("停止しました。");
+      const playerUrl = new URL("https://w.soundcloud.com/player/");
+      playerUrl.search = new URLSearchParams({
+        url: toggle.dataset.archiveTrack,
+        auto_play: "false",
+        show_comments: "false"
+      });
+      const iframe = document.createElement("iframe");
+      iframe.title = toggle.closest("article").querySelector("h3").textContent + "のSoundCloudプレーヤー";
+      iframe.src = playerUrl.href;
+      panel.append(iframe);
+      panel.hidden = false;
+      toggle.setAttribute("aria-expanded", "true");
+      toggle.textContent = "プレーヤーを閉じる";
+      closeArchive = close;
+    });
+
+    toggle.hidden = false;
+  }
+
+  function stopAllPlayback() {
+    stopCurrent?.();
+    closeArchive?.();
+  }
+
   document.querySelectorAll("[data-stream]").forEach(setupPlayer);
+  document.querySelectorAll("[data-archive-track]").forEach(setupArchive);
   document.querySelectorAll("[data-stop-radio]").forEach((link) => {
-    link.addEventListener("click", () => stopCurrent?.());
+    link.addEventListener("click", stopAllPlayback);
   });
-  window.addEventListener("pagehide", () => stopCurrent?.());
+  window.addEventListener("pagehide", stopAllPlayback);
 })();
