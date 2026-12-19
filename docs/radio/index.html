@@ -146,9 +146,11 @@
 
     .listen[hidden] { display: none; }
     .station .status { margin-top: 8px; }
+    .record-search { display: inline-block; margin-top: 10px; }
+    .record-search[hidden] { display: none; }
     .status:empty { margin: 0; }
   </style>
-  <script src="./radio.js?v=4" defer></script>
+  <script src="./radio.js?v=8" defer></script>
 </head>
 <body>
   <main>
@@ -178,6 +180,7 @@
         <audio id="jazz-audio" preload="none" hidden></audio>
         <p class="status" id="jazz-status" role="status"></p>
         <p class="track" id="jazz-track" hidden></p>
+        <a class="record-search" hidden>Webで収録盤を探す ↗</a>
       </section>
 
       <section class="station" aria-labelledby="yacht-title" data-stream="https://listen.181fm.com/181-yachtrock_128k.mp3">

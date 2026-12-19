@@ -11,7 +11,7 @@
     });
     const interval = Number(response.headers.get("icy-metaint"));
     if (!response.ok || !response.body || !Number.isInteger(interval) || interval < 1 || interval > 65536) {
-      return "";
+      return null;
     }
 
     const reader = response.body.getReader();
@@ -42,9 +42,9 @@
         const stationTitle = metadata.match(/StreamTitle='(.*?)';/)?.[1].trim();
         const [artist, ...parts] = stationTitle?.split(" - ") ?? [];
         const title = parts.join(" - ").trim();
-        if (artist?.trim() && title) return `${title} — ${artist.trim()}`;
+        if (artist?.trim() && title) return { title, artist: artist.trim() };
       }
-      return "";
+      return null;
     } finally {
       reader.releaseLock();
     }
@@ -56,15 +56,26 @@
     const status = station.querySelector(".status");
     const track = station.querySelector(".track");
     const stream = station.dataset.stream;
+    const recordSearch = station.querySelector(".record-search");
     let active = false;
     let attempt = 0;
     let timeoutId;
     let trackTimer;
     let trackRequest;
 
-    function showTrack(label) {
-      track.textContent = label;
-      track.hidden = !label;
+    function showTrack(song) {
+      track.textContent = song ? `${song.title} — ${song.artist}` : "";
+      track.hidden = !song;
+      if (!recordSearch) return;
+
+      recordSearch.hidden = !song;
+      if (song) {
+        const searchUrl = new URL("https://www.google.com/search");
+        searchUrl.searchParams.set("q", `${song.artist} ${song.title} album`.replace(/[`‘’]/g, "'"));
+        recordSearch.href = searchUrl.href;
+      } else {
+        recordSearch.removeAttribute("href");
+      }
     }
 
     function stopTrackLookup() {
@@ -72,7 +83,7 @@
       trackTimer = undefined;
       trackRequest?.abort();
       trackRequest = undefined;
-      showTrack("");
+      showTrack(null);
     }
 
     async function updateTrack() {
@@ -80,9 +91,9 @@
       const request = new AbortController();
       trackRequest = request;
       const deadline = window.setTimeout(() => request.abort(), 6000);
-      let label = "";
+      let song = null;
       try {
-        label = await readTrack(stream, request.signal);
+        song = await readTrack(stream, request.signal);
       } catch {
         // The audio element can keep playing if track metadata is unavailable.
       } finally {
@@ -91,7 +102,7 @@
       }
       if (trackRequest !== request) return;
       trackRequest = undefined;
-      showTrack(label);
+      showTrack(song);
       trackTimer = window.setTimeout(() => {
         trackTimer = undefined;
         updateTrack();
