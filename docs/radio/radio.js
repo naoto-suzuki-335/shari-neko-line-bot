@@ -194,14 +194,16 @@
 
       closeArchive?.();
       stopCurrent?.("停止しました。");
-      const playerUrl = new URL("https://w.soundcloud.com/player/");
-      playerUrl.search = new URLSearchParams({
-        url: toggle.dataset.archiveTrack,
-        auto_play: "false",
-        show_comments: "false"
-      });
+      const mixcloudFeed = toggle.dataset.archiveMixcloud;
+      const playerUrl = mixcloudFeed
+        ? new URL("https://www.mixcloud.com/widget/iframe/")
+        : new URL("https://w.soundcloud.com/player/");
+      playerUrl.search = new URLSearchParams(mixcloudFeed
+        ? { feed: mixcloudFeed, hide_cover: "1" }
+        : { url: toggle.dataset.archiveTrack, auto_play: "false", show_comments: "false" });
+      const provider = mixcloudFeed ? "Mixcloud" : "SoundCloud";
       const iframe = document.createElement("iframe");
-      iframe.title = toggle.closest("article").querySelector("h3").textContent + "のSoundCloudプレーヤー";
+      iframe.title = toggle.closest("article").querySelector("h3").textContent + `の${provider}プレーヤー`;
       iframe.src = playerUrl.href;
       panel.append(iframe);
       panel.hidden = false;
@@ -219,7 +221,7 @@
   }
 
   document.querySelectorAll("[data-stream]").forEach(setupPlayer);
-  document.querySelectorAll("[data-archive-track]").forEach(setupArchive);
+  document.querySelectorAll("[data-archive-track], [data-archive-mixcloud]").forEach(setupArchive);
   document.querySelectorAll("[data-stop-radio]").forEach((link) => {
     link.addEventListener("click", stopAllPlayback);
   });
