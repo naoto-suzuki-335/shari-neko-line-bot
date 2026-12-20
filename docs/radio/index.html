@@ -182,7 +182,7 @@
     .song-memo-list li + li { border-top: 1px solid var(--line); }
     .song-memo-status:empty { margin: 0; }
   </style>
-  <script src="./radio.js?v=11" defer></script>
+  <script src="./radio.js?v=12" defer></script>
 </head>
 <body>
   <main>
@@ -340,6 +340,22 @@
         <p class="track" id="uktop40-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
         <div data-song-memo="uktop40"></div>
+      </section>
+
+      <section class="station" aria-labelledby="only-hits-japan-title"
+        data-stream="https://cdn.onlyhitsradio.net/japan"
+        data-track-api="https://onlyhitsradio.net/artwork/nowplaying/japan.json">
+        <h2 id="only-hits-japan-title">Only Hits Japan</h2>
+        <p>J-POPから邦ロック、アニメソングまで</p>
+        <div class="controls">
+          <button class="listen" id="only-hits-japan-toggle" type="button" hidden>ここで聴く</button>
+          <a data-stop-radio href="https://onlyhitsradio.net/ja/radio/japan" aria-label="Only Hits Japanの公式配信を開く">公式配信を開く</a>
+        </div>
+        <audio id="only-hits-japan-audio" preload="none" hidden></audio>
+        <p class="status" id="only-hits-japan-status" role="status"></p>
+        <p class="track" id="only-hits-japan-track" hidden></p>
+        <a class="record-search" hidden>Webで収録盤を探す ↗</a>
+        <div data-song-memo="only-hits-japan"></div>
       </section>
 
       <section class="station" aria-labelledby="j1hits-title">

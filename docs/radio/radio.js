@@ -50,6 +50,17 @@
     }
   }
 
+  async function readTrackApi(url, signal) {
+    const response = await fetch(url, { signal });
+    if (!response.ok) return null;
+
+    const song = await response.json();
+    if (song?.type !== "track") return null;
+    const title = typeof song.title === "string" ? song.title.trim() : "";
+    const artist = typeof song.artist === "string" ? song.artist.trim() : "";
+    return title && artist ? { title, artist } : null;
+  }
+
   function albumSearchUrl(song) {
     const searchUrl = new URL("https://www.google.com/search");
     searchUrl.searchParams.set("q", `${song.artist} ${song.title} album`.replace(/[`‘’]/g, "'"));
@@ -155,6 +166,7 @@
     const status = station.querySelector(".status");
     const track = station.querySelector(".track");
     const stream = station.dataset.stream;
+    const trackApi = station.dataset.trackApi;
     const recordSearch = station.querySelector(".record-search");
     const memoPanel = station.querySelector("[data-song-memo]");
     const showMemoSong = memoPanel ? setupSongMemo(memoPanel) : null;
@@ -193,7 +205,9 @@
       const deadline = window.setTimeout(() => request.abort(), 6000);
       let song = null;
       try {
-        song = await readTrack(stream, request.signal);
+        song = trackApi
+          ? await readTrackApi(trackApi, request.signal)
+          : await readTrack(stream, request.signal);
       } catch {
         // The audio element can keep playing if track metadata is unavailable.
       } finally {
