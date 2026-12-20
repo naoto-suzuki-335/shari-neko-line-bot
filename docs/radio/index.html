@@ -182,7 +182,7 @@
     .song-memo-list li + li { border-top: 1px solid var(--line); }
     .song-memo-status:empty { margin: 0; }
   </style>
-  <script src="./radio.js?v=10" defer></script>
+  <script src="./radio.js?v=11" defer></script>
 </head>
 <body>
   <main>
@@ -213,14 +213,7 @@
         <p class="status" id="jazz-status" role="status"></p>
         <p class="track" id="jazz-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
-        <button class="listen song-memo-save" id="jazz-memo-save" type="button" hidden>あとで探す</button>
-        <p class="song-memo-status" id="jazz-memo-status" role="status"></p>
-        <details class="song-memo">
-          <summary id="song-memo-title">曲メモを見る</summary>
-          <p id="song-memo-empty">保存した曲はまだありません。</p>
-          <ul class="song-memo-list" id="song-memo-list"></ul>
-          <p class="song-memo-status" id="song-memo-status" role="status"></p>
-        </details>
+        <div data-song-memo="jazz24"></div>
       </section>
 
       <section class="station" aria-labelledby="yacht-title" data-stream="https://listen.181fm.com/181-yachtrock_128k.mp3">
@@ -234,6 +227,7 @@
         <p class="status" id="yacht-status" role="status"></p>
         <p class="track" id="yacht-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
+        <div data-song-memo="yacht"></div>
       </section>
 
       <section class="station" aria-labelledby="rnb80-title" data-stream="https://listen.181fm.com/181-80srnb_128k.mp3">
@@ -247,6 +241,7 @@
         <p class="status" id="rnb80-status" role="status"></p>
         <p class="track" id="rnb80-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
+        <div data-song-memo="rnb80"></div>
       </section>
 
       <section class="station" aria-labelledby="classic-rnb-title" data-stream="https://listen.181fm.com/181-classicrnb_128k.mp3">
@@ -260,6 +255,7 @@
         <p class="status" id="classic-rnb-status" role="status"></p>
         <p class="track" id="classic-rnb-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
+        <div data-song-memo="classic-rnb"></div>
       </section>
 
       <section class="station" aria-labelledby="classic-hits-title" data-stream="https://listen.181fm.com/181-greatoldies_128k.mp3">
@@ -273,6 +269,7 @@
         <p class="status" id="classic-hits-status" role="status"></p>
         <p class="track" id="classic-hits-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
+        <div data-song-memo="classic-hits"></div>
       </section>
 
       <section class="station" aria-labelledby="eagle-title" data-stream="https://listen.181fm.com/181-eagle_128k.mp3">
@@ -286,6 +283,7 @@
         <p class="status" id="eagle-status" role="status"></p>
         <p class="track" id="eagle-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
+        <div data-song-memo="eagle"></div>
       </section>
 
       <section class="station" aria-labelledby="classic-buzz-title" data-stream="https://listen.181fm.com/181-classicbuzz_128k.mp3">
@@ -299,6 +297,7 @@
         <p class="status" id="classic-buzz-status" role="status"></p>
         <p class="track" id="classic-buzz-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
+        <div data-song-memo="classic-buzz"></div>
       </section>
 
       <section class="station" aria-labelledby="star90-title" data-stream="https://listen.181fm.com/181-star90s_128k.mp3">
@@ -312,6 +311,7 @@
         <p class="status" id="star90-status" role="status"></p>
         <p class="track" id="star90-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
+        <div data-song-memo="star90"></div>
       </section>
 
       <section class="station" aria-labelledby="power181-title" data-stream="https://listen.181fm.com/181-power_128k.mp3">
@@ -325,6 +325,7 @@
         <p class="status" id="power181-status" role="status"></p>
         <p class="track" id="power181-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
+        <div data-song-memo="power181"></div>
       </section>
 
       <section class="station" aria-labelledby="uktop40-title" data-stream="https://listen.181fm.com/181-uktop40_128k.mp3">
@@ -338,6 +339,7 @@
         <p class="status" id="uktop40-status" role="status"></p>
         <p class="track" id="uktop40-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
+        <div data-song-memo="uktop40"></div>
       </section>
 
       <section class="station" aria-labelledby="j1hits-title">
@@ -765,6 +767,16 @@
       </article>
     </section>
   </main>
+  <template id="song-memo-template">
+    <button class="listen song-memo-save" type="button" hidden>あとで探す</button>
+    <p class="song-memo-status" data-save-status role="status"></p>
+    <details class="song-memo">
+      <summary>曲メモを見る</summary>
+      <p data-memo-empty>保存した曲はまだありません。</p>
+      <ul class="song-memo-list"></ul>
+      <p class="song-memo-status" data-list-status role="status"></p>
+    </details>
+  </template>
   <script>
     (() => {
       if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;

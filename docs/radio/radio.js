@@ -56,12 +56,16 @@
     return searchUrl.href;
   }
 
-  function setupSongMemo(saveButton) {
-    const storageKey = "sharineko-radio-jazz24-memo";
-    const saveStatus = document.getElementById("jazz-memo-status");
-    const list = document.getElementById("song-memo-list");
-    const empty = document.getElementById("song-memo-empty");
-    const listStatus = document.getElementById("song-memo-status");
+  function setupSongMemo(panel) {
+    const template = document.getElementById("song-memo-template");
+    panel.append(template.content.cloneNode(true));
+    const storageKey = `sharineko-radio-${panel.dataset.songMemo}-memo`;
+    const saveButton = panel.querySelector(".song-memo-save");
+    const saveStatus = panel.querySelector("[data-save-status]");
+    const summary = panel.querySelector("summary");
+    const list = panel.querySelector(".song-memo-list");
+    const empty = panel.querySelector("[data-memo-empty]");
+    const listStatus = panel.querySelector("[data-list-status]");
     let currentSong = null;
 
     function readSongs() {
@@ -100,7 +104,7 @@
               const remaining = readSongs().filter(saved => !sameSong(saved, song));
               localStorage.setItem(storageKey, JSON.stringify(remaining));
               render();
-              document.getElementById("song-memo-title").focus();
+              summary.focus();
               listStatus.textContent = "曲メモから削除しました。";
             } catch {
               listStatus.textContent = "曲メモを削除できませんでした。";
@@ -152,8 +156,8 @@
     const track = station.querySelector(".track");
     const stream = station.dataset.stream;
     const recordSearch = station.querySelector(".record-search");
-    const memoButton = station.querySelector("#jazz-memo-save");
-    const showMemoSong = memoButton ? setupSongMemo(memoButton) : null;
+    const memoPanel = station.querySelector("[data-song-memo]");
+    const showMemoSong = memoPanel ? setupSongMemo(memoPanel) : null;
     let active = false;
     let attempt = 0;
     let timeoutId;
