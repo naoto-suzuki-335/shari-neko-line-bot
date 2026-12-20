@@ -50,6 +50,101 @@
     }
   }
 
+  function albumSearchUrl(song) {
+    const searchUrl = new URL("https://www.google.com/search");
+    searchUrl.searchParams.set("q", `${song.artist} ${song.title} album`.replace(/[`‘’]/g, "'"));
+    return searchUrl.href;
+  }
+
+  function setupSongMemo(saveButton) {
+    const storageKey = "sharineko-radio-jazz24-memo";
+    const saveStatus = document.getElementById("jazz-memo-status");
+    const list = document.getElementById("song-memo-list");
+    const empty = document.getElementById("song-memo-empty");
+    const listStatus = document.getElementById("song-memo-status");
+    let currentSong = null;
+
+    function readSongs() {
+      const songs = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+      if (!Array.isArray(songs)) return [];
+      return songs.filter(song => typeof song?.title === "string" && typeof song?.artist === "string");
+    }
+
+    function sameSong(left, right) {
+      return left.title === right.title && left.artist === right.artist;
+    }
+
+    function render() {
+      try {
+        const songs = readSongs();
+        list.replaceChildren();
+        empty.hidden = songs.length > 0;
+        listStatus.textContent = "";
+        for (const song of songs) {
+          const item = document.createElement("li");
+          const title = document.createElement("strong");
+          title.textContent = `${song.title} — ${song.artist}`;
+          const controls = document.createElement("div");
+          controls.className = "controls";
+          const search = document.createElement("a");
+          search.href = albumSearchUrl(song);
+          search.textContent = "Webで収録盤を探す ↗";
+          search.setAttribute("aria-label", `${song.title}の収録盤をWebで探す`);
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "listen";
+          remove.textContent = "削除";
+          remove.setAttribute("aria-label", `${song.title}を曲メモから削除`);
+          remove.addEventListener("click", () => {
+            try {
+              const remaining = readSongs().filter(saved => !sameSong(saved, song));
+              localStorage.setItem(storageKey, JSON.stringify(remaining));
+              render();
+              document.getElementById("song-memo-title").focus();
+              listStatus.textContent = "曲メモから削除しました。";
+            } catch {
+              listStatus.textContent = "曲メモを削除できませんでした。";
+            }
+          });
+          controls.append(search, remove);
+          item.append(title, controls);
+          list.append(item);
+        }
+      } catch {
+        empty.hidden = true;
+        listStatus.textContent = "このブラウザーでは曲メモを読み込めませんでした。";
+      }
+    }
+
+    saveButton.addEventListener("click", () => {
+      if (!currentSong) return;
+      try {
+        const songs = readSongs();
+        if (songs.some(song => sameSong(song, currentSong))) {
+          saveStatus.textContent = "この曲は曲メモに保存済みです。";
+          return;
+        }
+        localStorage.setItem(storageKey, JSON.stringify([currentSong, ...songs]));
+        render();
+        saveStatus.textContent = "曲メモに保存しました。";
+      } catch {
+        saveStatus.textContent = "このブラウザーでは曲メモに保存できませんでした。";
+      }
+    });
+
+    window.addEventListener("storage", event => {
+      if (event.key === storageKey || event.key === null) render();
+    });
+    window.addEventListener("pageshow", render);
+    render();
+
+    return song => {
+      if (!song || !currentSong || !sameSong(currentSong, song)) saveStatus.textContent = "";
+      currentSong = song;
+      saveButton.hidden = !song;
+    };
+  }
+
   function setupPlayer(station) {
     const toggle = station.querySelector("button");
     const audio = station.querySelector("audio");
@@ -57,6 +152,8 @@
     const track = station.querySelector(".track");
     const stream = station.dataset.stream;
     const recordSearch = station.querySelector(".record-search");
+    const memoButton = station.querySelector("#jazz-memo-save");
+    const showMemoSong = memoButton ? setupSongMemo(memoButton) : null;
     let active = false;
     let attempt = 0;
     let timeoutId;
@@ -66,13 +163,12 @@
     function showTrack(song) {
       track.textContent = song ? `${song.title} — ${song.artist}` : "";
       track.hidden = !song;
+      showMemoSong?.(song);
       if (!recordSearch) return;
 
       recordSearch.hidden = !song;
       if (song) {
-        const searchUrl = new URL("https://www.google.com/search");
-        searchUrl.searchParams.set("q", `${song.artist} ${song.title} album`.replace(/[`‘’]/g, "'"));
-        recordSearch.href = searchUrl.href;
+        recordSearch.href = albumSearchUrl(song);
       } else {
         recordSearch.removeAttribute("href");
       }

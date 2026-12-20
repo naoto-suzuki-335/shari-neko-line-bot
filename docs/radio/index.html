@@ -104,14 +104,14 @@
 
     .archive-tracklist { margin-top: 12px; }
 
-    .archive-tracklist summary {
+    .archive-tracklist summary, .song-memo summary {
       padding-block: 10px;
       color: var(--action);
       font-weight: 650;
       cursor: pointer;
     }
 
-    .archive-tracklist summary:focus-visible {
+    .archive-tracklist summary:focus-visible, .song-memo summary:focus-visible {
       outline: 3px solid var(--ink);
       outline-offset: 4px;
     }
@@ -174,8 +174,15 @@
     .record-search { display: inline-block; margin-top: 10px; }
     .record-search[hidden] { display: none; }
     .status:empty { margin: 0; }
+
+    .song-memo { margin-top: 12px; }
+    .song-memo-save:not([hidden]) { display: flex; margin-top: 12px; }
+    .song-memo-list { margin: 0; padding: 0; list-style: none; }
+    .song-memo-list li { padding-block: 12px; overflow-wrap: anywhere; }
+    .song-memo-list li + li { border-top: 1px solid var(--line); }
+    .song-memo-status:empty { margin: 0; }
   </style>
-  <script src="./radio.js?v=9" defer></script>
+  <script src="./radio.js?v=10" defer></script>
 </head>
 <body>
   <main>
@@ -206,6 +213,14 @@
         <p class="status" id="jazz-status" role="status"></p>
         <p class="track" id="jazz-track" hidden></p>
         <a class="record-search" hidden>Webで収録盤を探す ↗</a>
+        <button class="listen song-memo-save" id="jazz-memo-save" type="button" hidden>あとで探す</button>
+        <p class="song-memo-status" id="jazz-memo-status" role="status"></p>
+        <details class="song-memo">
+          <summary id="song-memo-title">曲メモを見る</summary>
+          <p id="song-memo-empty">保存した曲はまだありません。</p>
+          <ul class="song-memo-list" id="song-memo-list"></ul>
+          <p class="song-memo-status" id="song-memo-status" role="status"></p>
+        </details>
       </section>
 
       <section class="station" aria-labelledby="yacht-title" data-stream="https://listen.181fm.com/181-yachtrock_128k.mp3">
