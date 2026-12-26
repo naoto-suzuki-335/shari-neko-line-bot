@@ -2946,7 +2946,14 @@ function getWeeklyVideoBroadcastCandidateKeywords_(
       'しゃりねこ動画：仕事｜PC',
     ];
   } else if (scheduleType === 'WEDNESDAY_RANDOM') {
-    candidateKeywords = Object.keys(videoWorks);
+    const archivedKeywords = new Set([
+      'しゃりねこ動画：季節｜サンタ見習い',
+      'しゃりねこ動画：季節｜クリスマス飾りつけ',
+      'しゃりねこ動画：仕事｜ケーキ職人',
+    ]);
+    candidateKeywords = Object.keys(videoWorks).filter(function (keyword) {
+      return !archivedKeywords.has(keyword);
+    });
   } else if (scheduleType === 'FRIDAY_SEASONAL') {
     candidateKeywords = getSeasonalVideoBroadcastCandidateKeywords_(month);
   } else {
@@ -3056,9 +3063,6 @@ function getSeasonalVideoBroadcastCandidateKeywords_(month) {
 
     if (month === 12) {
       return winterCandidates.concat([
-        'しゃりねこ動画：季節｜サンタ見習い',
-        'しゃりねこ動画：季節｜クリスマス飾りつけ',
-        'しゃりねこ動画：仕事｜ケーキ職人',
         'しゃりねこ動画：季節｜オーナメント',
       ]);
     }
