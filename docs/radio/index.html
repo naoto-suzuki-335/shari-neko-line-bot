@@ -145,6 +145,32 @@
     .station h2 { font-size: clamp(1.15rem, 4vw, 1.5rem); line-height: 1.3; }
     .station p { margin-top: 5px; color: var(--muted); font-size: .95rem; }
 
+    .station-local {
+      border-color: #91b5a9;
+      background: #edf6f2;
+    }
+
+    .station-local-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .station-local .station-local-label {
+      margin: 0 0 4px;
+      color: #375d55;
+      font-size: .82rem;
+      font-weight: 700;
+    }
+
+    .station-local-icon {
+      display: block;
+      width: clamp(54px, 14vw, 72px);
+      height: auto;
+      flex: none;
+    }
+
     .controls {
       display: flex;
       flex-wrap: wrap;
@@ -202,6 +228,20 @@
     </div>
 
     <div class="stations">
+      <section class="station station-local" aria-labelledby="shonan-beachfm-title">
+        <div class="station-local-heading">
+          <div>
+            <p class="station-local-label">湘南の一局</p>
+            <h2 id="shonan-beachfm-title">湘南ビーチFM 78.9</h2>
+            <p>逗子・葉山のコミュニティFM</p>
+          </div>
+          <img class="station-local-icon" src="../games/hide-and-seek/assets/001.png" width="180" height="180" alt="">
+        </div>
+        <div class="controls">
+          <a class="listen" data-stop-radio href="https://www.beachfm.co.jp/radio/">公式プレイヤーで聴く ↗</a>
+        </div>
+      </section>
+
       <section class="station" aria-labelledby="jazz-title" data-stream="https://knkx-live-a.edge.audiocdn.com/6285_64k">
         <h2 id="jazz-title">Jazz24</h2>
         <p>シアトル発のジャズ専門局</p>
