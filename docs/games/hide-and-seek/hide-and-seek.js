@@ -4,7 +4,22 @@
   const COLORS = ["#f1d2c0", "#f0e2b4", "#d4e3c8", "#cce0e7", "#ddd1e8", "#edced9", "#d9dfb8", "#e6cfb5"];
   const PUZZLES = {
     practice: { title: "練習問題", size: 5, regions: [3,3,0,0,0, 1,3,3,3,2, 3,3,3,2,2, 3,3,3,3,2, 3,3,3,4,2], solution: [2,0,4,1,3] },
-    main: { title: "本番問題", size: 8, regions: [2,0,1,1,1,1,1,1, 2,2,1,1,1,1,1,1, 2,2,1,1,1,1,1,1, 2,2,7,5,1,4,6,3, 2,2,7,5,1,4,6,6, 7,7,7,5,5,5,6,6, 7,7,7,7,7,5,6,6, 7,7,7,7,7,6,6,6], solution: [1,4,0,7,5,3,6,2] }
+    main: { title: "本番問題", size: 8, regions: [2,0,1,1,1,1,1,1, 2,2,1,1,1,1,1,1, 2,2,1,1,1,1,1,1, 2,2,7,5,1,4,6,3, 2,2,7,5,1,4,6,6, 7,7,7,5,5,5,6,6, 7,7,7,7,7,5,6,6, 7,7,7,7,7,6,6,6], solution: [1,4,0,7,5,3,6,2] },
+    advanced: {
+      title: "上級問題",
+      size: 8,
+      regions: [
+        "AAABBBBC",
+        "ABBBDDCC",
+        "ABEBDDFF",
+        "AAEBBBFF",
+        "AEEBEEEF",
+        "AAEEEFEF",
+        "GGGGGFEF",
+        "GGHHHFFF"
+      ].join("").split("").map(region => "ABCDEFGH".indexOf(region)),
+      solution: [3,6,4,1,5,7,0,2]
+    }
   };
   const VARIANTS = Object.fromEntries(Object.entries(PUZZLES).map(([key, puzzle]) => [key, createVariants(puzzle)]));
   const selectedVariantIndexes = Object.fromEntries(Object.entries(VARIANTS).map(([key, variants]) => [key, Math.floor(Math.random() * variants.length)]));
@@ -118,5 +133,10 @@
     start(currentKey, "別の配置にしました。");
   }
   function scheduleCompletionScroll(scheduledGeneration) { if(typeof window.requestAnimationFrame!=="function")return; window.requestAnimationFrame(()=>{if(scheduledGeneration!==generation||completion.hidden)return; const rect=completion.getBoundingClientRect(),viewport=window.visualViewport; const top=viewport&&Number.isFinite(viewport.offsetTop)?viewport.offsetTop:0; const height=viewport&&Number.isFinite(viewport.height)&&viewport.height>0?Math.min(viewport.height,window.innerHeight||viewport.height):window.innerHeight; if(!Number.isFinite(height)||rect.top>=top&&rect.bottom<=top+height)return; const distance=rect.bottom-(top+height)+12; if(!Number.isFinite(distance)||distance<=0)return; const reduced=typeof window.matchMedia==="function"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches; try{window.scrollBy({top:distance,left:0,behavior:reduced?"auto":"smooth"});}catch(error){try{window.scrollBy(0,distance);}catch(ignored){/* ゲーム処理は完了済み。 */}} }); }
-  if (board && reset && alternate && modeButtons.length===2) { modeButtons.forEach(button=>button.addEventListener("click",()=>start(button.dataset.puzzle))); reset.addEventListener("click",()=>start(currentKey)); alternate.addEventListener("click",showAlternateVariant); start(currentKey); }
+  if (board && reset && alternate && modeButtons.length === Object.keys(PUZZLES).length) {
+    modeButtons.forEach(button => button.addEventListener("click", () => start(button.dataset.puzzle)));
+    reset.addEventListener("click", () => start(currentKey));
+    alternate.addEventListener("click", showAlternateVariant);
+    start(currentKey);
+  }
 }());
