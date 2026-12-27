@@ -19,6 +19,21 @@
         "GGHHHFFF"
       ].join("").split("").map(region => "ABCDEFGH".indexOf(region)),
       solution: [3,6,4,1,5,7,0,2]
+    },
+    expert: {
+      title: "難関問題",
+      size: 8,
+      regions: [
+        "AAEBBBBC",
+        "AAEBDDCC",
+        "AAEBDDCC",
+        "AEEBBBFF",
+        "AAEEEEEF",
+        "AAGGEEEF",
+        "AGGHFFFF",
+        "GGHHHFFF"
+      ].join("").split("").map(region => "ABCDEFGH".indexOf(region)),
+      solution: [5,7,4,6,2,0,3,1]
     }
   };
   const VARIANTS = Object.fromEntries(Object.entries(PUZZLES).map(([key, puzzle]) => [key, createVariants(puzzle)]));
