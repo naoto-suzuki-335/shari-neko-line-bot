@@ -2942,11 +2942,11 @@ function getWeeklyVideoBroadcastCandidateKeywords_(
       'しゃりねこ動画：季節｜おでん',
       'しゃりねこ動画：季節｜こたつみかん',
       'しゃりねこ動画：おみせ｜自動ドア',
-      'しゃりねこ動画：季節｜オーナメント',
       'しゃりねこ動画：仕事｜PC',
     ];
   } else if (scheduleType === 'WEDNESDAY_RANDOM') {
     const archivedKeywords = new Set([
+      'しゃりねこ動画：季節｜オーナメント',
       'しゃりねこ動画：季節｜サンタ見習い',
       'しゃりねこ動画：季節｜クリスマス飾りつけ',
       'しゃりねこ動画：仕事｜ケーキ職人',
@@ -3050,7 +3050,7 @@ function getSeasonalVideoBroadcastCandidateKeywords_(month) {
   }
 
   if (month === 12 || month === 1 || month === 2) {
-    const winterCandidates = [
+    return [
       'しゃりねこ動画：一日｜カフェ',
       'しゃりねこ動画：一日｜食パン',
       'しゃりねこ動画：一日｜ふみふみ',
@@ -3060,14 +3060,6 @@ function getSeasonalVideoBroadcastCandidateKeywords_(month) {
       'しゃりねこ動画：季節｜おでん',
       'しゃりねこ動画：季節｜こたつみかん',
     ];
-
-    if (month === 12) {
-      return winterCandidates.concat([
-        'しゃりねこ動画：季節｜オーナメント',
-      ]);
-    }
-
-    return winterCandidates;
   }
 
   return [];
