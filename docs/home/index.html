@@ -283,6 +283,54 @@
       }
     }
 
+    .sake-memo-card { position: relative; }
+
+    .sake-memo-preview {
+      position: relative;
+      display: block;
+      overflow: hidden;
+      margin-top: 14px;
+      border-radius: 10px;
+      background: var(--surface);
+      aspect-ratio: 910 / 512;
+    }
+
+    .sake-memo-preview img,
+    .sake-memo-preview video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .sake-memo-preview video {
+      position: absolute;
+      inset: 0;
+    }
+
+    .sake-memo-preview-toggle {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: grid;
+      min-width: 44px;
+      min-height: 44px;
+      place-items: center;
+      border: 0;
+      border-radius: 8px;
+      background: #181310e6;
+      color: #fff;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .sake-memo-preview [hidden],
+    .sake-memo-preview-toggle[hidden] { display: none; }
+
+    .sake-memo-preview-toggle:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .guide-link {
         transition: none;
@@ -393,12 +441,17 @@
             <span class="guide-description">日本酒・ワイン・ビールなどの小話を楽しめます。</span>
           </a>
         </li>
-        <li class="guide-card">
+        <li class="guide-card sake-memo-card">
           <a class="guide-link" href="https://liff.line.me/2011681460-U5QoYxzN">
             <span class="guide-icon" aria-hidden="true">📷</span>
             <span class="guide-title">しゃりねこのお酒メモ</span>
             <span class="guide-description">気になった一本を、写真で残します。写真検索はBOTのお友だちが使えます。</span>
+            <span class="sake-memo-preview" aria-hidden="true">
+              <img src="./assets/sake-memo-intro.jpg" width="910" height="512" loading="lazy" decoding="async" alt="">
+              <video data-src="./assets/sake-memo-intro.mp4" poster="./assets/sake-memo-intro.jpg" width="910" height="512" muted loop playsinline disablepictureinpicture preload="none" hidden></video>
+            </span>
           </a>
+          <button class="sake-memo-preview-toggle" type="button" aria-label="お酒メモの動画を再生" hidden><span aria-hidden="true">▶</span></button>
         </li>
         <li class="guide-card">
           <a class="guide-link" href="../observatory/">
@@ -460,5 +513,6 @@
     </nav>
   </main>
   <script src="./weather.js?v=2" defer></script>
+  <script src="./sake-memo-preview.js" defer></script>
 </body>
 </html>
