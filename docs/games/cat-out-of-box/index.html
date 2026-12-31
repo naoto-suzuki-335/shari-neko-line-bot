@@ -9,11 +9,14 @@
 *{box-sizing:border-box}
 html{overscroll-behavior-y:none}
 body{margin:0}
-main{width:min(100%,420px);margin:auto;padding:16px 20px 24px}
+main,.heading,.intro-screen{width:min(100%,420px);margin:auto;padding-inline:20px}
+.heading{padding-top:16px}
+main,.intro-screen{padding-bottom:24px}
 h1{font-size:clamp(1.3rem,6vw,1.75rem);margin:0 0 5px}
 p{margin:0}
 .intro{font-size:.92rem;color:#5b4739}
-.intro-video{display:block;width:min(176px,46%);aspect-ratio:910/512;margin:10px auto 0;border-radius:8px;object-fit:contain}
+.intro-video{display:block;width:100%;height:auto;aspect-ratio:910/512;margin:12px auto 0;border-radius:12px;background:#e9d9c3;object-fit:contain}
+.intro-start{display:block;width:min(64%,220px);min-height:44px;margin:14px auto 0;border:0;border-radius:8px;background:#405f4c;color:#fff;font:inherit;font-weight:700}
 .levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:12px}
 .levels button{min-height:40px;border:1px solid #987358;border-radius:8px;background:#fff9f0;color:inherit;font:inherit;font-size:.88rem;font-weight:650}
 .levels button[aria-pressed="true"]{background:#6d5141;color:#fff}
@@ -48,27 +51,26 @@ p{margin:0}
 }
 .exit{width:50%;margin:auto;text-align:center;border-radius:0 0 8px 8px;background:#405f4c;color:#fff;padding:3px;font-size:.9rem;font-weight:700}
 #status{margin:0 0 9px;padding-top:98px;text-align:center;font-weight:800;color:#31553e}
-#result-cat{display:none}
-@media (max-width:580px){
-  .won .cat img{display:none}
-  #status:not([hidden]){display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 0;padding:0}
-  #result-cat{display:block;width:64px;height:64px;object-fit:contain}
-}
 .actions{margin-top:12px;display:flex;gap:7px;flex-wrap:wrap}
 .actions button{min-height:43px;border:1px solid #987358;border-radius:8px;background:#fff9f0;color:inherit;font:inherit;font-size:.88rem;font-weight:650;flex:1 0 auto;padding:5px 7px}
 .actions button:disabled{opacity:.6}
 #hintButton{display:flex;align-items:center;justify-content:center;gap:4px}
 #hintButton img{width:27px;height:27px}
 #hint{margin-top:8px;padding:9px 11px;background:#eae8d7;border-radius:8px;font-size:.9rem}
-@media (max-height:720px){main{max-width:365px}}
+@media (max-height:720px){main,.heading,.intro-screen{max-width:365px}}
 @media (prefers-reduced-motion:reduce){.won .cat img{animation:none}}
 </style>
 </head>
 <body>
-<main>
+<header class="heading">
   <h1>しゃりねこ 箱からでます。</h1>
-  <p class="intro">箱を上下左右にずらし、しゃりねこを出口まで。</p>
-  <video class="intro-video" src="./intro.mp4" muted loop playsinline preload="metadata" aria-label="しゃりねこが箱から出る紹介動画"></video>
+</header>
+<section class="intro-screen" aria-label="ゲームの入口">
+  <video class="intro-video" src="./intro.mp4" width="910" height="512" muted loop playsinline preload="metadata" aria-label="しゃりねこが箱から出る紹介動画"></video>
+  <button class="intro-start" type="button">はじめる</button>
+</section>
+<main id="game" hidden>
+  <p class="intro" tabindex="-1">箱を上下左右にずらし、しゃりねこを出口まで。</p>
   <div class="levels" role="group" aria-label="レベル">
     <button type="button" data-level="practice" aria-pressed="true">練習</button>
     <button type="button" data-level="standard" aria-pressed="false">本番</button>
@@ -78,10 +80,7 @@ p{margin:0}
   <div class="board-head"><span id="moves">0手</span></div>
   <div id="board" role="group" aria-label="パズル盤面。箱をドラッグ、または選んで矢印キーで動かします。"></div>
   <div class="exit">出口</div>
-  <p id="status" role="status" hidden>
-    <img id="result-cat" alt="" width="64" height="64">
-    <span id="result-text"></span>
-  </p>
+  <p id="status" role="status" hidden></p>
   <div class="actions">
     <button id="undo" type="button" disabled>一手戻す</button>
     <button id="reset" type="button">やり直す</button>
@@ -92,10 +91,12 @@ p{margin:0}
 <script>
 "use strict";
 
-const introVideo = document.querySelector(".intro-video");
+const introScreen = document.querySelector(".intro-screen");
+const introVideo = introScreen.querySelector(".intro-video");
+const game = document.querySelector("#game");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 function updateIntroPlayback() {
-  if (reducedMotion.matches) {
+  if (introScreen.hidden || reducedMotion.matches) {
     introVideo.pause();
   } else {
     introVideo.muted = true;
@@ -104,6 +105,13 @@ function updateIntroPlayback() {
 }
 reducedMotion.addEventListener("change", updateIntroPlayback);
 updateIntroPlayback();
+
+introScreen.querySelector(".intro-start").addEventListener("click", () => {
+  introScreen.hidden = true;
+  updateIntroPlayback();
+  game.hidden = false;
+  game.querySelector(".intro").focus({preventScroll: true});
+});
 
 const columns = 4;
 const rows = 5;
@@ -137,18 +145,7 @@ const layouts = {
 const board = document.querySelector("#board");
 const moves = document.querySelector("#moves");
 const status = document.querySelector("#status");
-const resultText = document.querySelector("#result-text");
-const boardHead = document.querySelector(".board-head");
-const actions = document.querySelector(".actions");
 const narrowScreen = window.matchMedia("(max-width: 580px)");
-document.querySelector("#result-cat").src = catArt;
-
-function placeResult() {
-  const anchor = narrowScreen.matches ? boardHead : actions;
-  anchor.before(status);
-}
-narrowScreen.addEventListener("change", placeResult);
-placeResult();
 const undo = document.querySelector("#undo");
 const reset = document.querySelector("#reset");
 const hint = document.querySelector("#hint");
@@ -281,7 +278,7 @@ function render() {
   hintButton.disabled = won;
   if (status.hidden === won) {
     status.hidden = !won;
-    resultText.textContent = won ? "箱からでました。" : "";
+    status.textContent = won ? "箱からでました。" : "";
   }
 }
 
