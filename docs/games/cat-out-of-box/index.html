@@ -13,6 +13,7 @@ main{width:min(100%,420px);margin:auto;padding:16px 20px 24px}
 h1{font-size:clamp(1.3rem,6vw,1.75rem);margin:0 0 5px}
 p{margin:0}
 .intro{font-size:.92rem;color:#5b4739}
+.intro-video{display:block;width:min(176px,46%);aspect-ratio:910/512;margin:10px auto 0;border-radius:8px;object-fit:contain}
 .levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:12px}
 .levels button{min-height:40px;border:1px solid #987358;border-radius:8px;background:#fff9f0;color:inherit;font:inherit;font-size:.88rem;font-weight:650}
 .levels button[aria-pressed="true"]{background:#6d5141;color:#fff}
@@ -61,6 +62,7 @@ p{margin:0}
 <main>
   <h1>しゃりねこ 箱からでます。</h1>
   <p class="intro">箱を上下左右にずらし、しゃりねこを出口まで。</p>
+  <video class="intro-video" src="./intro.mp4" muted loop playsinline preload="metadata" aria-label="しゃりねこが箱から出る紹介動画"></video>
   <div class="levels" role="group" aria-label="レベル">
     <button type="button" data-level="practice" aria-pressed="true">練習</button>
     <button type="button" data-level="standard" aria-pressed="false">本番</button>
@@ -80,6 +82,19 @@ p{margin:0}
 </main>
 <script>
 "use strict";
+
+const introVideo = document.querySelector(".intro-video");
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+function updateIntroPlayback() {
+  if (reducedMotion.matches) {
+    introVideo.pause();
+  } else {
+    introVideo.muted = true;
+    introVideo.play().catch(() => {});
+  }
+}
+reducedMotion.addEventListener("change", updateIntroPlayback);
+updateIntroPlayback();
 
 const columns = 4;
 const rows = 5;
